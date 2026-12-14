@@ -1,5 +1,5 @@
 /**
- * CashPro 数据加载器 v4
+ * CashPro 数据加载器 v5
  *
  * 从服务器 /data/morning/ 和 /data/evening/ 子目录动态拉取按日期命名的 JSON 文件。
  *
@@ -10,9 +10,15 @@
  * marketEvents 结构 (v4 结构化):
  *   { direction: "利好"|"利空", sector: "板块名", event: "事件描述" }
  *
- * 返回结构:
+ * 分区块加载（v5）:
+ *   loadToday()   → 今日 morning + evening，2 个请求，先让首屏各区块出内容
+ *   loadHistory() → 回溯 30 天，最多 60 个请求，独立于首屏
+ * 两条链各自缓存 Promise，互不阻塞；任一链失败只影响自己的区块。
+ *
+ * loadToday() 返回:
+ *   { date, latest, evening }
+ * loadHistory() 返回:
  * {
- *   latest: { date, summary, sentiment, bullishDirections, bearishDirections, ranking, hitResult, afterHoursSummary, fullReport },
  *   history: [ 同上, ... ],
  *   events: [ { date, title, tag }, ... ]
  * }
@@ -37,59 +43,127 @@ const DATA_BASE = import.meta.env.VITE_DATA_BASE || ''
 function morningURL(date) { return `${DATA_BASE}/data/morning/${date}-morning.json` }
 function eveningURL(date) { return `${DATA_BASE}/data/evening/${date}-evening.json` }
 
-/* ─── 缓存 ────────────────────────────────── */
+/* ─── 缓存（两条链各自缓存 Promise，避免重复请求）───── */
 
-let cachedData = null
+let todayPromise = null
+let historyPromise = null
 
 /* ─── fetch 封装 ────────────────────────────── */
 
 async function fetchJSON(url) {
-  const resp = await fetch(url, { cache: 'no-cache' })
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-  return resp.json()
-}
-
-/* ─── 主入口 ──────────────────────────────── */
-
-export async function loadData() {
-  if (cachedData) return cachedData
-
+  let resp
   try {
-    const today = todayStr()
+    resp = await fetch(url, { cache: 'no-cache' })
+  } catch {
+    // 浏览器原生的 "Failed to fetch" 不适合直接展示给用户
+    throw new Error('网络请求失败，请检查网络连接')
+  }
+  if (!resp.ok) {
+    const err = new Error(resp.status >= 500 ? '服务端暂时不可用' : `请求失败（HTTP ${resp.status}）`)
+    err.status = resp.status
+    throw err
+  }
 
-    // 1. 拉取今日 morning + evening
-    const [morning, evening] = await Promise.all([
-      fetchJSON(morningURL(today)).catch(() => null),
-      fetchJSON(eveningURL(today)).catch(() => null),
-    ])
-
-    const latest = buildLatest(morning || {}, evening || {})
-
-    // 2. 并行扫描过去 30 天
-    const days = await scanRecentDays(today)
-
-    // 3. 历史表格 + 事件时间线（事件回退到最近一份带事件的 evening）
-    const history = buildHistory(days)
-    const events = buildEvents(evening, days)
-
-    cachedData = { latest, history, events }
-
-    console.log('[CashPro] 数据加载完成:', {
-      date: latest.date,
-      sentiment: latest.sentiment,
-      hitResult: latest.hitResult || '—',
-      historyCount: history.length,
-      eventsCount: events.length,
-    })
-
-    return cachedData
-  } catch (err) {
-    console.error('[CashPro] 数据加载失败:', err)
+  // 静态托管常见行为：文件不存在时回退到 index.html（200 + HTML）。
+  // 因此不能只看状态码，必须先确认拿到的是 JSON。
+  const text = await resp.text()
+  try {
+    return JSON.parse(text)
+  } catch {
+    const err = new Error('返回内容不是 JSON')
+    err.status = 404          // 按"文件不存在"处理
+    err.nonJSON = true
     throw err
   }
 }
 
-export function clearCache() { cachedData = null }
+/** 缺失（404 / 非 JSON 回退）视为"文件还没生成"，返回 null；网络与服务端错误照常抛出 */
+async function fetchOptional(url) {
+  try {
+    return await fetchJSON(url)
+  } catch (err) {
+    if (err.status === 404) return null
+    throw err
+  }
+}
+
+/* ─── 今日数据：2 个请求，首屏优先 ──────────── */
+
+export function loadToday() {
+  if (!todayPromise) {
+    // 失败不缓存，下次调用可重试
+    todayPromise = fetchToday().catch(err => {
+      todayPromise = null
+      throw err
+    })
+  }
+  return todayPromise
+}
+
+async function fetchToday() {
+  const today = todayStr()
+  const [morning, evening] = await Promise.all([
+    fetchOptional(morningURL(today)),
+    fetchOptional(eveningURL(today)),
+  ])
+
+  // 两份文件都不存在：今日数据还没生成（区别于网络/服务端错误）
+  if (!morning && !evening) {
+    const err = new Error('今日数据尚未生成')
+    err.code = 'EMPTY_TODAY'
+    throw err
+  }
+
+  const latest = buildLatest(morning || {}, evening || {})
+
+  console.log('[CashPro] 今日数据加载完成:', {
+    date: latest.date,
+    sentiment: latest.sentiment,
+    hitResult: latest.hitResult || '—',
+  })
+
+  return { date: today, latest, evening }
+}
+
+/* ─── 历史数据：30 天回溯，独立状态 ──────────── */
+
+export function loadHistory() {
+  if (!historyPromise) {
+    historyPromise = fetchHistory().catch(err => {
+      historyPromise = null
+      throw err
+    })
+  }
+  return historyPromise
+}
+
+async function fetchHistory() {
+  const today = todayStr()
+  // 事件回退需要今日 evening；今日链失败时按"没有今日 evening"处理
+  const evening = await loadToday().then(r => r.evening).catch(() => null)
+  const days = await scanRecentDays(today)
+
+  const history = buildHistory(days)
+  const events = buildEvents(evening, days)
+
+  console.log('[CashPro] 历史数据加载完成:', {
+    historyCount: history.length,
+    eventsCount: events.length,
+  })
+
+  return { history, events }
+}
+
+export function clearCache() {
+  todayPromise = null
+  historyPromise = null
+}
+
+/** 只重置今日链（今日加载失败后重试，不影响已成功的历史区块） */
+export function resetToday() { todayPromise = null }
+
+/** 只重置历史链（历史加载失败后重试，不影响已成功的今日区块） */
+export function resetHistory() { historyPromise = null }
 
 /* ─── 合并 latest ──────────────────────────── */
 
@@ -120,13 +194,22 @@ async function scanRecentDays(todayDate, days = 30) {
 
     tasks.push(
       Promise.all([
-        fetchJSON(morningURL(date)).catch(() => null),
-        fetchJSON(eveningURL(date)).catch(() => null),
-      ]).then(([m, e]) => ({ date, morning: m, evening: e }))
+        fetchOptional(morningURL(date)),
+        fetchOptional(eveningURL(date)),
+      ])
+        .then(([m, e]) => ({ date, morning: m, evening: e, failed: false }))
+        // 单日请求失败不影响整体；404 已在 fetchOptional 内转成 null
+        .catch(() => ({ date, morning: null, evening: null, failed: true }))
     )
   }
 
-  return Promise.all(tasks)
+  const results = await Promise.all(tasks)
+
+  // 30 天全部请求失败（断网 / 服务不可用）才算整体失败；
+  // 全部 404 说明确实还没有历史数据，交给上层渲染空态。
+  if (results.every(r => r.failed)) throw new Error('历史数据加载失败')
+
+  return results
 }
 
 /* ─── 历史表格行（必须带 fullReport，否则行点击无内容可展示）── */

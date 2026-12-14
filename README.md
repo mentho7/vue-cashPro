@@ -22,6 +22,7 @@ CashPro 是一个基于 Vue 3 + Vite 的纯前端静态渲染项目，用于展�
 | 市场复盘 | `#review` | `DailyReview.vue` | 走势回顾 / 方向验证（命中结果）/ 综合要点 |
 | 历史记录 | `#history` | `HistoryTable.vue` | 命中率环形图、事件时间线、7 列历史表格（行可点开当日报告） |
 | 文档弹窗 | — | `DocModal.vue` | 手写 Markdown 渲染器，展示 `fullReport` 原文 |
+| 加载态 | — | `SectionBoundary.vue` / `SectionSkeleton.vue` / `EmptyState.vue` | 分区块骨架屏、空态与失败重试 |
 
 ## 目录结构
 
@@ -91,11 +92,26 @@ npm run build-data
 
 加载流程：
 
-1. 并发拉取当日 morning + evening（各自 `.catch(() => null)`，缺失不报错）
-2. 扫描过去 30 天（共 60 个请求），只保留 morning 与 evening 同时存在的日期作为历史行
+分两条互不阻塞的链（v2.2.0 起）：
+
+1. **今日链** `loadToday()` — 并发拉取当日 morning + evening，共 2 个请求，先到先渲染交易观点、板块评级、市场复盘三个区块
+2. **历史链** `loadHistory()` — 扫描过去 30 天（最多 60 个请求），只保留 morning 与 evening 同时存在的日期作为历史行；与今日链并行，失败只影响历史区块
 3. 事件时间线取 evening 的 `events`（兼容旧的 `marketEvents` 与纯字符串格式）；当日 evening 尚无事件时，回退到最近一份带事件的 evening
 
+两条链各自缓存 Promise，并各自提供重置入口（`resetToday()` / `resetHistory()`）。404 视为「文件尚未生成」返回空态；静态托管对缺失文件返回 `index.html`（状态码 200）的情况也会被识别为缺失，不会当成解析错误。
+
 `DATA_BASE` 取自构建期环境变量 `VITE_DATA_BASE`，为空则使用同源相对路径。
+
+### 加载状态
+
+每个区块有四个状态，由 `SectionBoundary.vue` 统一切换：
+
+| 状态 | 渲染 |
+|---|---|
+| `loading` | 骨架屏（`SectionSkeleton.vue`），形态与真实区块栅格一致 |
+| `ready` | 真实区块 |
+| `empty` | 统一空态：数据尚未生成 |
+| `error` | 统一空态：加载失败 + 重试按钮 |
 
 ### ranking 子结构
 
@@ -121,6 +137,8 @@ npm run build-data
 
 - **评级表**：列宽通过 `.table-shell` 的 `--table-cols` 统一声明，窄屏下板块标签自动换行，不产生横向滚动。
 - **历史表格**：860px 以下改为「固定列宽 + 固定行高 + 容器横向滚动」。行高由 `--table-row-h`（96px）统一约束，长板块名改为单行省略（完整名称见 `title`），观点摘要与盘后摘要限制 3 行——避免窄屏下 7 列被压缩后逐字换行、把行撑成畸形。横向滚动由 `.table-shell` 承担，表头与数据行同步滚动。
+- **骨架屏与空态**：860px 以下骨架屏同步改单列，历史表骨架与真实表格共用固定列宽 + 横向滚动策略。
+- **动画降级**：系统开启「减少动态效果」时，关闭骨架屏流光、卡片悬停位移与弹窗过渡。
 
 ## 部署
 

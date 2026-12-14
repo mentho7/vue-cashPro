@@ -1,38 +1,87 @@
 <template>
   <div class="page">
-    <!-- Loading -->
-    <div v-if="loading" class="loading-state">
-      <div class="loading-spinner"></div>
-      <span>正在加载市场数据...</span>
-    </div>
+    <NavBar />
 
-    <!-- Error -->
-    <div v-else-if="error" class="loading-state">
-      <span class="loading-error">数据加载失败：{{ error }}</span>
-    </div>
+    <!-- 首屏：不等数据，立即渲染，日期位在数据到达后自动填充 -->
+    <HeroSection :data="heroData" />
 
-    <!-- Content -->
-    <template v-else-if="data">
-      <NavBar />
-      <HeroSection :data="data.latest" />
-      <PredictionCard :data="data.latest" @open-doc="openDoc(data.latest.fullReport)" />
-      <RankingCard :data="data.latest" />
-      <DailyReview :data="data.latest" />
-      <HistoryTable :data="data.latest" :events="data.events" :history="data.history" @open-doc="openRowDoc" />
-      <FooterSection />
+    <!-- 交易观点 -->
+    <SectionBoundary
+      :empty-hint="'今日 morning 数据尚未生成，通常在盘前 08:00 前完成。'"
+      :empty-title="'今日交易观点尚未生成'"
+      :error-hint="todayError || '请检查网络后重试。'"
+      :retry-text="'重新加载今日数据'"
+      :state="todayState"
+      :sub="heroSub"
+      :title="todayTitle"
+      :variant="'prediction'"
+      tag="当日交易观点预测"
+      @retry="retryToday"
+    >
+      <PredictionCard :data="latest" @open-doc="openDoc(latest.fullReport)" />
+    </SectionBoundary>
 
-      <DocModal
-        :raw-markdown="docMarkdown"
-        :show="showModal"
-        @close="showModal = false"
-      />
-    </template>
+    <!-- 板块研究评级 -->
+    <SectionBoundary
+      :empty-hint="'今日 morning 数据尚未生成，评级表将在数据到达后自动出现。'"
+      :empty-title="'今日板块评级尚未生成'"
+      :error-hint="todayError || '请检查网络后重试。'"
+      :retry-text="'重新加载今日数据'"
+      :state="todayState"
+      :sub="'按研究证据强度分五档：夯 ＞ 顶级 ＞ 人上人 ＞ npc ＞ 拉完了。'"
+      :title="todayTitle + ' 板块研究评级'"
+      :variant="'ranking'"
+      tag="板块研究评级"
+      @retry="retryToday"
+    >
+      <RankingCard :data="latest" />
+    </SectionBoundary>
+
+    <!-- 市场复盘 -->
+    <SectionBoundary
+      :empty-hint="'今日 morning 数据尚未生成，复盘卡将在数据到达后自动出现。'"
+      :empty-title="'今日复盘尚未生成'"
+      :error-hint="todayError || '请检查网络后重试。'"
+      :retry-text="'重新加载今日数据'"
+      :state="todayState"
+      :sub="'全面复盘上一日 A 股走势，结合预测方向验证命中结果，提炼盘后关键总结。'"
+      :title="todayTitle + ' 复盘报告'"
+      :variant="'review'"
+      tag="市场复盘与命中验证"
+      @retry="retryToday"
+    >
+      <DailyReview :data="latest" />
+    </SectionBoundary>
+
+    <!-- 历史记录：独立加载链，不受今日数据影响 -->
+    <SectionBoundary
+      :empty-hint="'服务器上还没有可回溯的历史 JSON，等首份历史数据生成后自动出现。'"
+      :empty-title="'暂无可回溯的历史数据'"
+      :error-hint="historyError || '历史请求失败，请检查网络后重试；上方今日区块不受影响。'"
+      :retry-text="'重新加载历史数据'"
+      :state="historyState"
+      :sub="'基于真实行情回溯验证，准确与偏差全部透明可查，绝不含糊。'"
+      :title="'历史预测成功率'"
+      :variant="'history'"
+      tag="历史记录"
+      @retry="retryHistory"
+    >
+      <HistoryTable :data="latest" :events="events" :history="history" @open-doc="openRowDoc" />
+    </SectionBoundary>
+
+    <FooterSection />
+
+    <DocModal
+      :raw-markdown="docMarkdown"
+      :show="showModal"
+      @close="showModal = false"
+    />
   </div>
 </template>
 
 <script setup>
-import {onMounted, ref} from 'vue'
-import {loadData} from './utils/dataLoader.js'
+import {computed, onMounted, ref} from 'vue'
+import {loadHistory, loadToday, resetHistory, resetToday} from './utils/dataLoader.js'
 import NavBar from './components/NavBar.vue'
 import HeroSection from './components/HeroSection.vue'
 import DailyReview from './components/DailyReview.vue'
@@ -41,12 +90,80 @@ import RankingCard from './components/RankingCard.vue'
 import HistoryTable from './components/HistoryTable.vue'
 import FooterSection from './components/Footer.vue'
 import DocModal from './components/DocModal.vue'
+import SectionBoundary from './components/SectionBoundary.vue'
 
-const data = ref(null)
-const loading = ref(true)
-const error = ref('')
+/* ── 今日链：morning + evening，2 个请求 ── */
+const latest = ref(null)
+const todayState = ref('loading')   // loading | ready | empty | error
+const todayError = ref('')
+
+/* ── 历史链：30 天回溯，独立状态 ── */
+const history = ref([])
+const events = ref([])
+const historyState = ref('loading')
+
+const historyError = ref('')
+
 const showModal = ref(false)
 const docMarkdown = ref('')
+
+/* ── 首屏：日期位与标题在数据到达前给中性占位 ── */
+const heroData = computed(() => ({ date: latest.value?.date || '今日' }))
+const todayTitle = computed(() => latest.value?.date || '今日')
+const heroSub = computed(() => {
+  if (todayState.value === 'ready') return '基于散户情绪与板块资金流向，洞察多空方向。'
+  if (todayState.value === 'loading') return '正在加载今日盘前观点，各区块将独立呈现。'
+  return '今日盘前数据尚未就绪，可先查看下方历史记录。'
+})
+
+/* ── 今日链加载 ── */
+async function loadTodayChain() {
+  todayState.value = 'loading'
+  todayError.value = ''
+  try {
+    const res = await loadToday()
+    latest.value = res.latest
+    todayState.value = 'ready'
+  } catch (err) {
+    latest.value = null
+    if (err.code === 'EMPTY_TODAY') {
+      todayState.value = 'empty'
+    } else {
+      todayState.value = 'error'
+      todayError.value = err.message || '今日数据加载失败'
+    }
+  }
+}
+
+/* ── 历史链加载 ── */
+async function loadHistoryChain() {
+  historyState.value = 'loading'
+  historyError.value = ''
+  try {
+    const res = await loadHistory()
+    history.value = res.history
+    events.value = res.events
+    historyState.value = res.history.length ? 'ready' : 'empty'
+  } catch (err) {
+    history.value = []
+    events.value = []
+    historyState.value = 'error'
+    historyError.value = err.message || '历史数据加载失败'
+  }
+}
+
+function retryToday() {
+  // 三个今日区块共用一个状态：已在加载中时忽略重复点击，避免并发重复请求
+  if (todayState.value === 'loading') return
+  resetToday()
+  loadTodayChain()
+}
+
+function retryHistory() {
+  if (historyState.value === 'loading') return
+  resetHistory()
+  loadHistoryChain()
+}
 
 /* ── 打开盘前计划弹窗 ──────────────────── */
 function openDoc(md) {
@@ -59,13 +176,9 @@ function openRowDoc(payload) {
   if (payload && payload.rawMarkdown) openDoc(payload.rawMarkdown)
 }
 
-onMounted(async () => {
-  try {
-    data.value = await loadData()
-  } catch (err) {
-    error.value = err.message
-  } finally {
-    loading.value = false
-  }
+onMounted(() => {
+  // 两条链并行，谁先到谁先渲染，互不阻塞
+  loadTodayChain()
+  loadHistoryChain()
 })
 </script>

@@ -142,7 +142,8 @@ import {computed} from 'vue'
 import {hitResultClass, hitResultLabel, sentimentLabel, sentimentTextClass} from '../utils/dataLoader.js'
 
 const props = defineProps({
-  data: { type: Object, required: true },
+  /* 今日数据可能尚未到达（历史链独立加载），此处允许为 null */
+  data: { type: Object, default: null },
   history: { type: Array, required: true },
   events: { type: Array, default: () => [] }
 })
