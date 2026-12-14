@@ -2,6 +2,33 @@
 
 本项目遵循语义化版本：`MAJOR.MINOR.PATCH`。
 
+## v2.8.0 — 2026-12-14
+
+### 新增
+
+- **Markdown 导出**（`buildMarkdown`）：把当日观点、情绪、方向、五档评级（表格）、复盘与历史命中统计拼成 Markdown 并下载。缺失字段整段跳过，不输出空标题。
+- **分享图导出**（`renderPoster`）：原生 Canvas 2D 手绘 1080×1620 竖图，含极光底、品牌行、标题、情绪胶囊、摘要折行、方向标签、五档评级、四宫格统计与页脚免责声明。所有区块「画得下才画」，内容再多也不溢出。
+- **`ExportBar.vue`**：挂在预测卡下方，两个导出按钮 + 成功/失败提示（3.6 秒自动消失），导出中禁用按钮。
+
+### 修复
+
+- **命中结果「对」被当成未分类**：线上真实数据的 `hitResult` 值是「对」，而契约是「准确命中 / 小幅偏差 / 明显偏差」。导致环形图把该日算进「明显偏差」（准确命中率显示 0%）、评分趋势整条跳过、导出统计显示 0 次。新增 `normalizeHitResult()` 统一映射（对/命中/正确/准确 → 准确命中；部分命中/部分/偏差 → 小幅偏差；错/错误/未命中 → 明显偏差），`hitResultLabel` / `hitResultClass` / `hitResultColor` / `hitResultDescription` / `scoreTrend` / `hitStats` / `HistoryTable.mapToCategory` 全部改为先归一化。
+
+### 设计取舍
+
+- **不用 html2canvas**：约 200 kB，为一个导出按钮引入不划算（v2.6.0 刚把首屏压到 106 kB）；本站布局固定，手绘反而更可控，能精确控制导出尺寸。
+
+### 验证
+
+- `npm run build` 通过（Vite 8.2.0，CSS 33.38 kB / 首屏 JS 126.34 kB）。
+- 无头 Chrome + CDP 拦截 `URL.createObjectURL`：Markdown 产物 1109 字节（`text/markdown`），分享图 1522905 字节（`image/png`，canvas 1080×1620）。
+- Markdown 实际内容已核对：命中统计修复后为「准确命中 1 次（100.0%）」。
+- 海报截图确认视觉正确、无溢出；1440px 无横向溢出，390px 导出条纵向堆叠。
+
+### 数据契约
+
+不变。本版**不修改** morning / evening 字段，只是让前端兼容 `hitResult` 的简写值。
+
 ## v2.7.0 — 2026-12-14
 
 ### 新增

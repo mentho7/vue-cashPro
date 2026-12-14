@@ -541,27 +541,31 @@ export function rankingRows(raw) {
 /* ─── 命中结果 ──────────────────────────────── */
 
 export function hitResultLabel(r) {
+  const hit = normalizeHitResult(r)
   const m = { '准确命中': '准确命中', '小幅偏差': '小幅偏差', '明显偏差': '明显偏差' }
-  return m[r] || r || '—'
+  return m[hit] || hit || '—'
 }
 
 export function hitResultClass(r) {
+  const hit = normalizeHitResult(r)
   const m = { '准确命中': 'hit-yes', '小幅偏差': 'hit-partial', '明显偏差': 'hit-deviation' }
-  return m[r] || ''
+  return m[hit] || ''
 }
 
 export function hitResultColor(r) {
+  const hit = normalizeHitResult(r)
   const m = { '准确命中': '#3A7BD5', '小幅偏差': '#D9B44A', '明显偏差': '#5A6C8A' }
-  return m[r] || '#5A6C8A'
+  return m[hit] || '#5A6C8A'
 }
 
 export function hitResultDescription(r) {
+  const hit = normalizeHitResult(r)
   const m = {
     '准确命中': '方向完全正确，利好/利空板块走势与预期一致。',
     '小幅偏差': '大方向正确，但部分板块涨跌幅度或节奏存在偏差。',
     '明显偏差': '方向判断错误，板块涨跌与预期明显不符。',
   }
-  return m[r] || ''
+  return m[hit] || ''
 }
 
 /* ═══════════════════════════════════════════════
@@ -576,6 +580,28 @@ const SENTIMENT_SCORE = {
   '中性': 0,
   '乐观': 0.5,
   '狂热': 1,
+}
+
+/**
+ * 命中结果归一化（v2.8.0）
+ *
+ * 线上真实数据里出现过「对」这种简写，而文档契约是
+ * 准确命中 / 小幅偏差 / 明显偏差。所有按命中结果分类的逻辑
+ * 都必须先走这里，否则真实数据会被当成"未分类"。
+ */
+export function normalizeHitResult(raw) {
+  const v = String(raw || '').trim()
+  if (!v) return ''
+
+  // 旧值 / 简写
+  if (v === '对' || v === '命中' || v === '正确' || v === '准确') return '准确命中'
+  if (v === '部分命中' || v === '部分' || v === '偏差') return '小幅偏差'
+  if (v === '错' || v === '错误' || v === '未命中') return '明显偏差'
+
+  // 契约内的值原样返回
+  if (v === '准确命中' || v === '小幅偏差' || v === '明显偏差') return v
+
+  return v
 }
 
 /** 命中结果 → 得分，用于评分趋势 */
@@ -660,14 +686,15 @@ export function rankingHeatmap(history = []) {
  */
 export function scoreTrend(history = []) {
   const points = history
-    .filter(row => HIT_SCORE[row.hitResult] !== undefined)
+    .map(row => ({row, hit: normalizeHitResult(row.hitResult)}))
+    .filter(({hit}) => HIT_SCORE[hit] !== undefined)
     .slice()
     .reverse()
-    .map(row => ({
+    .map(({row, hit}) => ({
       date: row.date,
       label: row.date.slice(5),
-      score: HIT_SCORE[row.hitResult],
-      hitResult: row.hitResult,
+      score: HIT_SCORE[hit],
+      hitResult: hit,
     }))
 
   return points.map((p, i) => {

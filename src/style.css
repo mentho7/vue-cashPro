@@ -1609,6 +1609,87 @@ body::after {
 /* ═══════════════════════════════════════════════
    数据不完整提示（历史链部分失败）
    ═══════════════════════════════════════════════ */
+/* ── 导出与分享条 ─────────────────────── */
+.export-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(42,56,85,0.85);
+  background: rgba(15,26,46,0.55);
+}
+
+.export-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.export-bar-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--gold);
+}
+
+.export-bar-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.export-btn {
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body);
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-full);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.export-btn:hover:not(:disabled) {
+  background: rgba(255,255,255,0.09);
+  border-color: rgba(127,176,255,0.42);
+  transform: translateY(-1px);
+}
+
+.export-btn-primary {
+  color: var(--text-primary);
+  background: rgba(44,99,230,0.18);
+  border-color: rgba(44,99,230,0.46);
+}
+
+.export-btn-primary:hover:not(:disabled) {
+  background: rgba(44,99,230,0.28);
+  border-color: rgba(44,99,230,0.68);
+}
+
+.export-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.export-btn:focus-visible {
+  outline: 2px solid rgba(127,176,255,0.55);
+  outline-offset: 2px;
+}
+
+.export-message {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+
+.export-ok { color: var(--green); }
+.export-fail { color: var(--red); }
+
 .doc-error-toast {
   position: fixed;
   left: 50%;
@@ -1908,6 +1989,11 @@ body::after {
   /* 不完整提示窄屏改为纵向堆叠 */
   .data-notice { flex-direction: column; align-items: stretch; gap: 12px; }
   .data-notice-retry { align-self: flex-start; }
+
+  /* 导出条窄屏纵向堆叠，按钮占满宽度更好点 */
+  .export-bar { flex-direction: column; align-items: stretch; }
+  .export-bar-actions { flex-direction: column; }
+  .export-btn { width: 100%; }
 
   /* 环形图 + 时间线移动端 */
   .chart-card { padding: 22px 20px 20px; }

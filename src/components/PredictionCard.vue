@@ -55,13 +55,21 @@
       </div>
     </div>
 
+    <!-- 导出与分享（v2.8.0）：纯前端生成 Markdown / 分享图 -->
+    <ExportBar :history="history" :latest="data" />
+
   </section>
 </template>
 
 <script setup>
 import {sentimentClass, sentimentIcon, sentimentLabel} from '../utils/dataLoader.js'
 import EmptyState from './EmptyState.vue'
+import ExportBar from './ExportBar.vue'
 
-const props = defineProps({ data: { type: Object, required: true } })
+const props = defineProps({
+  data: { type: Object, required: true },
+  /* 历史行：用于导出时附带命中统计 */
+  history: { type: Array, default: () => [] },
+})
 defineEmits(['open-doc'])
 </script>

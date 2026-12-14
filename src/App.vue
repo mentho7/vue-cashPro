@@ -18,7 +18,7 @@
       tag="当日交易观点预测"
       @retry="retryToday"
     >
-      <PredictionCard :data="latest" @open-doc="openDoc(latest.fullReport)" />
+      <PredictionCard :data="latest" :history="history" @open-doc="openDoc(latest.fullReport)" />
     </SectionBoundary>
 
     <!-- 板块研究评级 -->

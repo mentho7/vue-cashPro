@@ -172,7 +172,13 @@
 
 <script setup>
 import {computed, ref} from 'vue'
-import {hitResultClass, hitResultLabel, sentimentLabel, sentimentTextClass} from '../utils/dataLoader.js'
+import {
+  hitResultClass,
+  hitResultLabel,
+  normalizeHitResult,
+  sentimentLabel,
+  sentimentTextClass,
+} from '../utils/dataLoader.js'
 import EmptyState from './EmptyState.vue'
 import SentimentTrendChart from './SentimentTrendChart.vue'
 import ScoreTrendChart from './ScoreTrendChart.vue'
@@ -236,13 +242,11 @@ const dateRange = computed(() => {
 const CATEGORIES = ['准确命中', '小幅偏差', '明显偏差']
 const pieTotal = computed(() => props.history.length)
 
-// 映射 hitResult → 三分类（兼容旧值）
+// 映射 hitResult → 三分类；统一走 dataLoader 的归一化，
+// 线上真实数据里出现过「对」这种简写，不能只认契约里的三个值
 function mapToCategory(hitResult) {
-  if (CATEGORIES.includes(hitResult)) return hitResult
-  // 兼容旧数据：命中 → 准确命中，部分命中 → 小幅偏差，其余 → 明显偏差
-  if (hitResult === '命中') return '准确命中'
-  if (hitResult === '部分命中') return '小幅偏差'
-  return '明显偏差'
+  const hit = normalizeHitResult(hitResult)
+  return CATEGORIES.includes(hit) ? hit : '明显偏差'
 }
 
 const pieStats = computed(() => {
