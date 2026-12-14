@@ -1333,6 +1333,40 @@ body::after {
   /* 双卡片 → 单列 */
   .charts-row { grid-template-columns: 1fr; gap: 20px; }
   .donut-chart-wrap { flex-direction: column; align-items: center; }
+
+  /* 历史表：窄屏不再压缩列宽，改为固定行高 + 横向滚动，
+     避免长板块名被挤成一字一行、把行高撑成畸形 */
+  .table-shell {
+    --table-cols: 100px 64px 220px 240px 240px 76px 200px;
+    --table-row-h: 96px;
+  }
+  /* 列宽固定后让表头与行按内容宽度展开，横向滚动由 .table-shell 承担 */
+  .table-head,
+  .table-row {
+    width: max-content;
+    min-width: 100%;
+  }
+  .table-row {
+    height: var(--table-row-h);
+    align-items: center;
+    overflow: hidden;
+  }
+  .table-td { align-items: center; padding-top: 0; }
+  .table-td-summary,
+  .table-td-after {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  /* 板块名改为单行省略，避免长名称逐字换行把行高撑高；完整名称见 title */
+  .table-td-tags { align-items: center; overflow: hidden; }
+  .table-tag-inline {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1344,9 +1378,6 @@ body::after {
   .table-head,
   .table-row {
     padding: 10px 10px;
-  }
-  .table-shell {
-    --table-cols: 80px 56px minmax(110px, 1.2fr) minmax(80px, 1fr) minmax(80px, 1fr) 56px minmax(100px, 1fr);
   }
   .table-th { font-size: 10px; letter-spacing: 0.02em; }
   .table-td { font-size: 11px; }

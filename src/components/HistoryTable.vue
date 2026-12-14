@@ -114,10 +114,10 @@
           </span>
           <span class="table-td table-td-summary">{{ row._summary }}</span>
           <span class="table-td table-td-tags">
-            <span v-for="d in row._bullish" :key="d" class="table-tag-inline dir-tag-bullish">{{ d }}</span>
+            <span v-for="d in row._bullish" :key="d" :title="d" class="table-tag-inline dir-tag-bullish">{{ d }}</span>
           </span>
           <span class="table-td table-td-tags">
-            <span v-for="d in row._bearish" :key="d" class="table-tag-inline dir-tag-bearish">{{ d }}</span>
+            <span v-for="d in row._bearish" :key="d" :title="d" class="table-tag-inline dir-tag-bearish">{{ d }}</span>
           </span>
           <span :class="hitResultClass(row.hitResult)" class="table-td table-td-hit">
             {{ hitResultLabel(row.hitResult) }}
