@@ -1810,6 +1810,10 @@ body::after {
 }
 
 .export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 9px 18px;
   font-size: 13px;
   font-weight: 600;
@@ -1843,18 +1847,40 @@ body::after {
   cursor: not-allowed;
 }
 
+/* 下载中：保持按钮亮度，只靠转圈表达状态 */
+.export-btn[aria-busy="true"]:disabled {
+  opacity: 1;
+  cursor: progress;
+  color: var(--text-secondary);
+}
+
 .export-btn:focus-visible {
   outline: 2px solid rgba(127,176,255,0.55);
   outline-offset: 2px;
 }
 
-.export-message {
-  flex-basis: 100%;
-  font-size: 12px;
+/* 下载中：按钮内转圈，无任何文案提示 */
+.export-btn-spinner {
+  display: none;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(127,176,255,0.25);
+  border-top-color: rgba(127,176,255,0.95);
+  border-radius: 50%;
+  animation: export-spin 0.7s linear infinite;
 }
 
-.export-ok { color: var(--green); }
-.export-fail { color: var(--red); }
+.export-btn[aria-busy="true"] .export-btn-spinner {
+  display: block;
+}
+
+@keyframes export-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-btn-spinner { animation-duration: 2.4s; }
+}
 
 .doc-error-toast {
   position: fixed;

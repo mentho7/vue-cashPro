@@ -9,23 +9,23 @@
     </div>
 
     <div class="export-bar-actions">
-      <button :disabled="busy" class="export-btn" type="button" @click="exportMarkdown">
+      <button
+        :aria-busy="busy"
+        :disabled="busy"
+        class="export-btn export-btn-primary"
+        type="button"
+        @click="exportMarkdown"
+      >
+        <span aria-hidden="true" class="export-btn-spinner"></span>
         <span class="export-btn-label">下载 Markdown</span>
       </button>
-      <button :disabled="busy" class="export-btn export-btn-primary" type="button" @click="exportPoster">
-        <span class="export-btn-label">{{ busy ? '生成中...' : '导出分享图' }}</span>
-      </button>
     </div>
-
-    <p v-if="message" :class="['export-message', messageOk ? 'export-ok' : 'export-fail']" role="status">
-      {{ message }}
-    </p>
   </div>
 </template>
 
 <script setup>
 import {ref} from 'vue'
-import {buildMarkdown, downloadPoster, downloadText} from '../utils/exporter.js'
+import {buildFullMarkdown, downloadText} from '../utils/exporter.js'
 
 const props = defineProps({
   latest: { type: Object, default: null },
@@ -33,38 +33,27 @@ const props = defineProps({
 })
 
 const busy = ref(false)
-const message = ref('')
-const messageOk = ref(true)
 
-let messageTimer = null
-function flash(text, ok = true) {
-  message.value = text
-  messageOk.value = ok
-  clearTimeout(messageTimer)
-  messageTimer = setTimeout(() => { message.value = '' }, 3600)
-}
+/** loading 至少展示这么久，避免生成太快时按钮状态一闪而过 */
+const MIN_BUSY_MS = 320
 
-function exportMarkdown() {
-  if (!props.latest) {
-    flash('今日数据尚未加载，无法导出', false)
-    return
-  }
-  const md = buildMarkdown(props.latest, props.history)
-  const ok = downloadText(`CashPro-${props.latest.date || 'report'}.md`, md)
-  flash(ok ? 'Markdown 已开始下载' : '下载失败，请重试', ok)
-}
-
-async function exportPoster() {
-  if (!props.latest) {
-    flash('今日数据尚未加载，无法导出', false)
-    return
-  }
-  if (busy.value) return
+/**
+ * 下载 Markdown：结构化摘要 + fullReport 原文。
+ * fullReport 是数据里唯一完整的那份（模块 1~9 全在里面），必须原样带上。
+ * 交互约定：过程只用按钮 loading 表达，不弹任何成功/失败文案。
+ */
+async function exportMarkdown() {
+  if (!props.latest || busy.value) return
 
   busy.value = true
+  const startedAt = Date.now()
   try {
-    const ok = await downloadPoster(props.latest, props.history)
-    flash(ok ? '分享图已开始下载' : '生成失败，请重试', ok)
+    const md = buildFullMarkdown(props.latest, props.history)
+    downloadText(`CashPro-${props.latest.date || 'report'}.md`, md)
+    const elapsed = Date.now() - startedAt
+    if (elapsed < MIN_BUSY_MS) {
+      await new Promise((resolve) => setTimeout(resolve, MIN_BUSY_MS - elapsed))
+    }
   } finally {
     busy.value = false
   }

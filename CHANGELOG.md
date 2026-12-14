@@ -2,6 +2,24 @@
 
 本项目遵循语义化版本：`MAJOR.MINOR.PATCH`。
 
+## v3.0.0 — 2026-12-14
+
+### 变更
+
+- **导出只保留 Markdown 下载**：移除「导出分享图」按钮与 Canvas 海报渲染（`renderPoster` / `downloadPoster`），移除配套的 PDF 全文导出与相关工具模块。导出条现在只有一个主按钮，交互路径更短。
+- **Markdown 下载补齐 fullReport 全文**：此前 `buildMarkdown()` 只输出结构化摘要（摘要 / 情绪 / 方向 / 评级表 / 复盘 / 命中统计），**完全没有带上 `fullReport`**，而 `fullReport` 才是数据里唯一完整的盘前计划（模块 1~9、全部表格都在其中）。新增 `buildFullMarkdown()`：先输出摘要，再原样附上 `fullReport` 原文，中间用注释标明边界。以 2026-12-14 数据实测，产物 45935 字，其中 `fullReport` 45332 字全量在内，307 行表格无缺失。
+- **`ExportBar.vue`**：单一按钮，下载过程只用按钮内的转圈 loading 表达（`aria-busy` + 至少 320ms 的可见时长），**不展示任何成功 / 失败 / 进度文案**，导出完成后界面保持原样。
+
+### 设计取舍
+
+- 分享图与 PDF 都是「一次要装下整份报告」的形态，而 `fullReport` 体量已达 4.5 万字 / 13 张表 / 300 行数据，任何单图方案都会截断内容，与「必须给完整数据」的要求直接冲突。Markdown 无长度上限、可搜索、可二次编辑，是唯一能无损承载全文的导出形态。
+
+### 验证
+
+- `npm run build` 通过（Vite 8.2.0，CSS 35.71 kB / 首屏 JS 125.40 kB，较 v2.9.0 的 130.75 kB 下降 5.35 kB）。
+- 无头 Chrome + CDP 实测：页面上仅剩 1 个导出按钮；下载产物 `text/markdown;charset=utf-8`，96121 字节 / 45935 字，`text.includes(fullReport)` 为 `true`，模块 1 与模块 9 均在文内。
+- 无 console 报错、无未捕获异常。
+
 ## v2.9.0 — 2026-12-14
 
 ### 新增

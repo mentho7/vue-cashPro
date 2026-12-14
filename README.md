@@ -21,6 +21,7 @@ CashPro 是一个基于 Vue 3 + Vite 的纯前端静态渲染项目，用于展�
 | 板块研究评级 | `#ranking` | `RankingCard.vue` | 按 夯 > 顶级 > 人上人 > npc > 拉完了 五档展示板块，独立 section，数据为空时表格照常展示 |
 | 市场复盘 | `#review` | `DailyReview.vue` | 走势回顾 / 方向验证（命中结果）/ 综合要点 |
 | 历史记录 | `#history` | `HistoryTable.vue` | 命中率环形图、事件时间线、7 列历史表格（行可点开当日报告） |
+| 报告导出 | 位于 `#prediction` 内 | `ExportBar.vue` | 「下载 Markdown」按钮，产物含摘要 + `fullReport` 全文 |
 | 文档弹窗 | — | `DocModal.vue` | 手写 Markdown 渲染器，展示 `fullReport` 原文 |
 | 加载态 | — | `SectionBoundary.vue` / `SectionSkeleton.vue` / `EmptyState.vue` | 分区块骨架屏、空态与失败重试 |
 
@@ -50,9 +51,11 @@ vue-cashPro/
 │   │   ├── DailyReview.vue       # 市场复盘三列卡片
 │   │   ├── HistoryTable.vue      # 环形图 + 时间线 + 历史表格
 │   │   ├── Footer.vue
-│   │   └── DocModal.vue
+│   │   ├── DocModal.vue
+│   │   └── ExportBar.vue         # Markdown 全文下载条
 │   └── utils/
-│       └── dataLoader.js     # 唯一数据层：拉取、合并、格式化、评级展开
+│       ├── dataLoader.js     # 数据层：拉取、合并、格式化、评级展开、图表聚合
+│       └── exporter.js       # 导出层：Markdown 摘要 + fullReport 全文
 ├── scripts/
 │   └── build-data.js         # 数据构建脚本（产出 public/data/data.json）
 ├── public/
@@ -182,16 +185,20 @@ sh scripts/gen-manifest.sh /var/www/cashpro/data
 
 `ChartCard.vue` 统一处理四种状态：加载中、就绪、数据不足（统一空态）、图表库加载失败（警示空态，数据本身不受影响）。
 
-### 导出与分享
+### 导出
 
-预测卡下方提供两个导出按钮，纯前端实现、零依赖：
+预测卡下方只有一个「下载 Markdown」按钮，纯前端实现、零依赖，产物是**完整报告**而非摘要：
 
-| 形式 | 实现 | 说明 |
-|---|---|---|
-| Markdown | 字符串拼接 + `Blob` 下载 | 含摘要、情绪、方向、五档评级表格、命中统计 |
-| 分享图 | 原生 Canvas 2D 手绘 | 1080×1620 竖图，适配朋友圈 |
+1. 先输出结构化摘要——观点摘要、散户情绪、方向判断、五档评级表格、复盘、历史命中统计；
+2. 再原样附上 `fullReport` 原文（`<!-- 以下为 fullReport 原文，完整未删改 -->` 之后），模块 1~9 与全部表格一字不改。
 
-不使用 html2canvas：约 200 kB 体积，为一个导出按钮引入不划算；本站布局固定，手绘反而更可控。
+`fullReport` 才是数据里唯一完整的盘前计划，摘要只负责让人快速扫一眼。以 2026-12-14 数据实测：产物 45935 字 / 96121 字节，其中 `fullReport` 45332 字全量在内，307 行表格无缺失。当日数据没有 `fullReport` 时，文末会明确写出「未提供全文，以上摘要即全部可用内容」，不静默降级。
+
+交互约定：下载过程**只用按钮内的转圈 loading 表达**（`aria-busy` + 至少 320ms 可见时长），不弹「下载成功 / 失败 / 进度」等任何文案，完成后界面保持原样。
+
+**为什么不做分享图和 PDF**：分享图与 PDF 都是「一次要装下整份报告」的形态，而 `fullReport` 已达 4.5 万字 / 13 张表 / 300 行数据，任何单图方案都会截断内容，与「必须给完整数据」的要求直接冲突。Markdown 无长度上限、可搜索、可二次编辑，是唯一能无损承载全文的导出形态。v3.0.0 已移除 Canvas 海报与 PDF 导出。
+
+不使用 html2canvas：约 200 kB 体积，为一个导出按钮引入不划算。
 
 ### 命中结果归一化
 
