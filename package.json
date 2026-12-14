@@ -1,6 +1,6 @@
 {
   "name": "cashpro",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "description": "CashPro - AI 大盘预测数据看板（静态渲染）",
   "type": "module",
   "scripts": {

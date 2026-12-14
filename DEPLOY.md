@@ -1,7 +1,7 @@
 # CashPro 部署手册
 
-> **适用环境**：Ubuntu 24.04 LTS · nginx 1.24.0 · 阿里云 ECS `47.116.75.3` · 域名 `minthol.cn`
-> **校准时间**：2026-11-04（以服务器实际配置与数据目录为准，覆盖此前版本）
+> **适用环境**：Ubuntu 26.04 LTS · nginx 1.28.3 · 阿里云 ECS `47.116.75.3` · 域名 `minthol.cn`
+> **校准时间**：2026-12-11（服务器已重装为干净系统，本文档按重装后的实际配置重建；此前版本的"43 个 morning / 40 个 evening"等记录已失效）
 > **配套文件**：[DATA_SPEC.md](DATA_SPEC.md)（数据结构契约）、[deploy/nginx-data.conf](deploy/nginx-data.conf)（数据目录 nginx 片段）
 
 ---
@@ -32,15 +32,17 @@
 
 | 项 | 实际值 |
 |---|---|
-| nginx | 1.24.0 (Ubuntu)，`systemctl is-active nginx` = active |
-| 站点配置 | `/etc/nginx/sites-available/cashpro`（HTTP + HTTPS 双 server 块） |
+| 系统 | Ubuntu 26.04.1 LTS（2026-12-11 重装，此前为 24.04） |
+| nginx | 1.28.3 (Ubuntu)，`systemctl is-active nginx` = active、`is-enabled` = enabled |
+| 站点配置 | `/etc/nginx/sites-available/cashpro`（3 个 server 块：443 域名、80 域名 301、80 IP 直连）；公共段抽到 `/etc/nginx/snippets/cashpro-site.conf`；`sites-enabled/default` 已移除 |
 | 站点根 | `/var/www/cashpro/dist`，`index index.html` |
 | 数据路由 | `location /data/` → `alias /var/www/cashpro/data/`，带 `Access-Control-Allow-Origin: *` 和 `no-cache` |
-| HTTPS | Let's Encrypt，`/etc/letsencrypt/live/minthol.cn/` |
-| 数据规模 | `data/morning/` 43 个 JSON、`data/evening/` 40 个 JSON、`data/health.json` |
-| 目录属主 | `/var/www/cashpro` 与 `data` 为 `root:root 755`；`dist` 为 `root:root 751`（异常位，见 §8） |
-| 备份目录 | `/var/www/cashpro/dist_backup`、`/var/www/cashpro/dist.bak.20260803133517` |
-| 服务器工具 | `rsync`、`tar`、`scp` 均可用 |
+| HTTPS | Let's Encrypt ECDSA，`/etc/letsencrypt/live/minthol.cn/`，覆盖 `minthol.cn` + `www.minthol.cn`，到期 2027-03-11；certbot 4.0.0 + nginx 插件 |
+| 证书续约 | `/usr/local/bin/cashpro-cert-renew.sh` + `cashpro-cert-renew.timer`（每天 03:17 / 15:17，随机延迟 ≤30min）；日志 `/var/log/cashpro-cert-renew.log` |
+| 数据规模 | `data/morning/` 2 个 JSON、`data/evening/` 1 个 JSON（重装后旧数据未恢复） |
+| 目录属主 | `/var/www/cashpro` 及子目录均为 `root:root 755` |
+| 备份目录 | 无（重装后从零建立） |
+| 服务器工具 | 无 node / npm；未装 ripgrep、inotifywait（影响的是 DSH 远端工作区体验，不影响站点） |
 | 本地工具链 | Node v26.13.0 · npm 11.20.0 · vite 8.2.0 · vue 3.5.40 |
 
 ---
@@ -123,6 +125,37 @@ curl -s https://minthol.cn/data/health.json
 
 判定：首页 200、asset 200 且体积与本地 `dist/assets` 一致、`health.json` 返回 `{"status":"ok"...}`。
 
+> 重装后 `data/health.json` 尚未重建，该条校验会 404；用任一 `data/morning/*.json` 代替即可。
+
+---
+
+## 3.4 TLS 证书与续约
+
+证书由 certbot（nginx 插件）签发并托管，覆盖 `minthol.cn` 与 `www.minthol.cn`。
+
+```bash
+# 查看当前证书
+openssl s_client -connect minthol.cn:443 -servername minthol.cn </dev/null 2>/dev/null \
+  | openssl x509 -noout -subject -dates -ext subjectAltName
+
+# 手动续约（到期前 30 天内才会真正换证）
+/usr/local/bin/cashpro-cert-renew.sh
+
+# 演练：不真正签发，只验证 ACME 链路是否通
+certbot renew --dry-run --nginx
+```
+
+自动续约由两个通道覆盖（互为冗余）：
+
+| 通道 | 时间 | 说明 |
+|---|---|---|
+| `cashpro-cert-renew.timer` | 每天 03:17 / 15:17（±30min 随机） | 本项目专用脚本，换证后自动 `nginx -t && systemctl reload nginx` |
+| `certbot.timer`（包自带） | 每天 00:00 / 12:00（±12h 随机） | 上游默认，仅 `certbot renew`，未带 deploy hook |
+
+脚本日志：`/var/log/cashpro-cert-renew.log`；certbot 自身日志：`/var/log/letsencrypt/letsencrypt.log`。
+
+> 注意：`/etc/nginx/sites-available/cashpro` 里 `# managed by Certbot` 标记的 `listen`/`ssl_certificate` 行不要手改，否则续约会失败。
+
 ---
 
 ## 4. 数据发布（独立通道，与代码发布互不影响）
@@ -132,7 +165,7 @@ curl -s https://minthol.cn/data/health.json
 ```
 /var/www/cashpro/data/
 ├── health.json                        # 健康探针
-├── morning/2026-07-27-morning.json    # 早盘：date, summary, sentiment, bullishDirections, bearishDirections, fullReport
+├── morning/2026-07-27-morning.json    # 早盘：date, summary, sentiment, bullishDirections, bearishDirections, ranking, fullReport
 └── evening/2026-07-27-evening.json    # 晚盘：date, hitResult, afterHoursSummary, marketEvents[]
 ```
 
@@ -192,16 +225,18 @@ ssh root@47.116.75.3 'cd /var/www/cashpro && rm -rf dist && cp -a dist.bak.<时�
 
 ## 8. 安全与权限注意
 
-- **`/var/www/cashpro/dist` 权限是 `drwx---rwx`（751）**，group 无权限、other 有 `rwx`，属于历史误设。建议修正为 `chmod 755`：`ssh root@47.116.75.3 'chmod 755 /var/www/cashpro/dist'`。修正前请注意，任何能登录该机的账号都对该目录可写。
+- `/var/www/cashpro` 及全部子目录在重装后重建为 `root:root 755`，此前 `dist` 的 751 异常位已随之消失。
 - 不要直接改 `/etc/nginx/**` 做临时验证；改配置必须 `nginx -t` 通过再 `systemctl reload nginx`。
-- 生产机为 root 登录：建议后续收敛为普通用户 + sudo，SSH 密钥登录（参见旧文档第四步的密钥思路，本次不做变更）。
+- 生产机仍为 root 登录（密钥已配置）：建议后续收敛为普通用户 + sudo。
+- HTTPS 已启用（Let's Encrypt ECDSA，双域名 SAN），HTTP 域名请求 301 到 HTTPS；IP 直连 `http://47.116.75.3` 仍走 80 明文，便于排障。
+- 续约脚本用 `--deploy-hook` 在换证后 reload nginx，不要把它改成「无条件 reload」，否则每次空跑都会重载服务。
 - 本地 `package-lock.json` 已与 `master` 一致，**任何 `npm install <包名>` 都会污染 lock**，部署构建只用 `npm ci`。
 
 ---
 
 ## 附录：与旧版 DEPLOY.md 的关键勘误
 
-旧版文档保留于 `dist.bak.*` 之外的仓库历史中，以下 5 处已在本次校准中修正，请勿再照旧版执行：
+以下为历史勘误记录（2026-11 校准），请勿再照旧版执行：
 
 | 旧版说法 | 实际情况 |
 |---|---|

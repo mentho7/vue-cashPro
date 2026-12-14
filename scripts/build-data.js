@@ -57,6 +57,14 @@ function arr(val) {
   return Array.isArray(val) ? val : []
 }
 
+/** 安全取 ranking：仅保留 s/a/b/c/d 五个字符串数组，缺失返回 undefined */
+function ranking(val) {
+  if (!val || typeof val !== 'object') return undefined
+  const tiers = {}
+  for (const key of ['s', 'a', 'b', 'c', 'd']) tiers[key] = arr(val[key])
+  return tiers
+}
+
 /** 解析单个文件 */
 function parseFile(filepath, filename) {
   try {
@@ -72,6 +80,7 @@ function parseFile(filepath, filename) {
       sentiment:           str(d['散户情绪'] || d.sentiment, '中性'),
       bullishDirections:   arr(d['利好方向'] || d.bullishDirections),
       bearishDirections:   arr(d['利空方向'] || d.bearishDirections),
+      ranking:             ranking(d.ranking),
       hitResult:           str(d['命中结果'] || d.hitResult, null),
       afterHoursSummary:   str(d['盘后总结'] || d.afterHoursSummary, null)
     }

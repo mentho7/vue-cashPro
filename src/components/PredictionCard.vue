@@ -3,7 +3,7 @@
     <div class="section-header">
       <div class="section-tag">
         <div class="section-tag-line"></div>
-        <span class="section-tag-label">次日交易观点预测</span>
+        <span class="section-tag-label">当日交易观点预测</span>
       </div>
       <h2 class="section-title">{{ data.date }} 交易观点</h2>
       <p class="section-sub">基于散户情绪与板块资金流向，洞察多空方向。</p>
@@ -53,12 +53,13 @@
         <span>点击查看完整盘前计划</span>
       </div>
     </div>
+
   </section>
 </template>
 
 <script setup>
 import {sentimentClass, sentimentIcon, sentimentLabel} from '../utils/dataLoader.js'
 
-defineProps({ data: { type: Object, required: true } })
+const props = defineProps({ data: { type: Object, required: true } })
 defineEmits(['open-doc'])
 </script>

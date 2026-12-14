@@ -4,78 +4,125 @@
 
 ## 项目简介
 
-CashPro 是一个基于 Vue 3 + Vite 的静态渲染前端项目，用于展示 AI 驱动的 A 股大盘交易观点预测与复盘数据看板。
+CashPro 是一个基于 Vue 3 + Vite 的纯前端静态渲染项目，用于展示 AI 驱动的 A 股大盘交易观点预测与复盘数据看板。前端自身不产生行情数据：数据由外部定时任务在盘前/盘后各生成一份 JSON，落到服务器 `/data/` 目录，页面按浏览器当天日期拼接 URL 拉取并渲染。
 
 ## 技术栈
 
 - **Vue 3** — 组合式 API（`<script setup>`）
-- **Vite 5** — 构建工具与开发服务器
-- **纯 CSS** — 自定义深蓝金融主题，无 UI 框架依赖
+- **Vite 8** — 构建工具与开发服务器（开发端口 3002）
+- **纯 CSS** — 自定义深蓝金融主题 + 极光/星空背景，无 UI 框架依赖
+
+## 功能模块
+
+| 区块 | 锚点 | 组件 | 说明 |
+|---|---|---|---|
+| 首屏 | `#hero` | `HeroSection.vue` | 品牌文案 + 当日摘要 |
+| 当日交易观点预测 | `#prediction` | `PredictionCard.vue` | 散户情绪、利好/利空方向、观点摘要，整卡可点开完整盘前计划 |
+| 板块研究评级 | `#ranking` | `RankingCard.vue` | 按 夯 > 顶级 > 人上人 > npc > 拉完了 五档展示板块，独立 section，数据为空时表格照常展示 |
+| 市场复盘 | `#review` | `DailyReview.vue` | 走势回顾 / 方向验证（命中结果）/ 综合要点 |
+| 历史记录 | `#history` | `HistoryTable.vue` | 命中率环形图、事件时间线、7 列历史表格（行可点开当日报告） |
+| 文档弹窗 | — | `DocModal.vue` | 手写 Markdown 渲染器，展示 `fullReport` 原文 |
 
 ## 目录结构
 
 ```
-codePro/
-├── index.html              # 入口 HTML
-├── package.json            # 项目配置
-├── vite.config.js          # Vite 配置
+vue-cashPro/
+├── index.html
+├── package.json
+├── vite.config.js
 ├── .gitignore
-├── DATA_SPEC.md            # 数据格式规范文档
-├── DEPLOY.md               # 部署说明文档
+├── README.md                 # 本文件
+├── CHANGELOG.md              # 版本说明
+├── DATA_SPEC.md              # 数据结构契约（morning / evening 字段）
+├── DEPLOY.md                 # 线上部署手册（服务器实况校准）
+├── docs/
+│   └── issues/               # 需求/缺陷说明存档（可直接作为 GitHub Issue 正文）
 ├── src/
-│   ├── main.js             # 应用入口
-│   ├── App.vue             # 根组件
-│   ├── style.css           # 全局样式
+│   ├── main.js               # 应用入口
+│   ├── App.vue               # 根组件（loading → error → data 三态）
+│   ├── style.css             # 全局样式与响应式断点
 │   ├── components/
-│   │   ├── NavBar.vue          # 顶部导航栏
-│   │   ├── HeroSection.vue      # Hero 首屏区
-│   │   ├── PredictionCard.vue   # 交易观点预测卡片
-│   │   ├── DailyReview.vue      # 市场复盘三列卡片
-│   │   ├── HistoryTable.vue     # 历史记录表格 + 环形图 + 时间线
-│   │   ├── Footer.vue           # 页脚
-│   │   └── DocModal.vue         # Markdown 文档弹窗
+│   │   ├── NavBar.vue        # 顶部导航（≤860px 折叠为汉堡菜单）
+│   │   ├── HeroSection.vue   # 首屏
+│   │   ├── PredictionCard.vue    # 当日交易观点预测
+│   │   ├── RankingCard.vue       # 板块研究评级（五档独立小卡）
+│   │   ├── DailyReview.vue       # 市场复盘三列卡片
+│   │   ├── HistoryTable.vue      # 环形图 + 时间线 + 历史表格
+│   │   ├── Footer.vue
+│   │   └── DocModal.vue
 │   └── utils/
-│       └── dataLoader.js    # 数据加载器（动态拉取 JSON）
+│       └── dataLoader.js     # 唯一数据层：拉取、合并、格式化、评级展开
 ├── scripts/
-│   ├── build-data.js        # 数据构建脚本
-│   └── sample-md/           # 示例数据文件
+│   └── build-data.js         # 数据构建脚本（产出 public/data/data.json）
 ├── public/
-│   ├── data/               # 运行时数据目录
-│   └── docs/               # 盘前计划 MD 文档
+│   ├── data/                 # 运行时数据目录（morning/ evening/ 不入库，随部署下发）
+│   └── docs/                 # 盘前计划 Markdown 文档
 └── deploy/
-    ├── nginx-data.conf      # Nginx 配置
-    ├── server-setup.sh      # 服务器初始化脚本
-    └── out/                 # 示例输出数据
+    ├── nginx-data.conf       # 数据目录 nginx 片段
+    ├── server-setup.sh       # 服务器初始化脚本
+    └── out/                  # 示例输出数据（含 ranking 字段样例）
 ```
 
 ## 快速开始
 
 ```bash
-# 安装依赖
+# 安装依赖（部署构建请用 npm ci，避免污染 package-lock.json）
 npm install
 
-# 启动开发服务器 (http://localhost:3002)
+# 启动开发服务器 http://localhost:3002
 npm run dev
 
-# 构建生产版本
+# 构建生产版本 → dist/
 npm run build
 
 # 预览构建结果
 npm run preview
 
-# 构建数据文件
+# 由 scripts/ 下的 Markdown 生成 public/data/data.json
 npm run build-data
 ```
 
 ## 数据流
 
-项目通过 `dataLoader.js` 从服务器 `/data/morning/` 和 `/data/evening/` 目录动态拉取按日期命名的 JSON 文件：
+`src/utils/dataLoader.js` 从 `/data/morning/` 与 `/data/evening/` 拉取按日期命名的 JSON：
 
-- **早盘数据** `YYYY-MM-DD-morning.json` — 预测观点、散户情绪、利好/利空方向、完整报告
-- **晚盘数据** `YYYY-MM-DD-evening.json` — 命中结果、盘后总结、市场事件
+- **早盘数据** `YYYY-MM-DD-morning.json` — `date`、`summary`、`sentiment`、`bullishDirections`、`bearishDirections`、`ranking`、`fullReport`
+- **晚盘数据** `YYYY-MM-DD-evening.json` — `date`、`hitResult`、`afterHoursSummary`、`events[]`
 
-详见 [DATA_SPEC.md](./DATA_SPEC.md)。
+加载流程：
+
+1. 并发拉取当日 morning + evening（各自 `.catch(() => null)`，缺失不报错）
+2. 扫描过去 30 天（共 60 个请求），只保留 morning 与 evening 同时存在的日期作为历史行
+3. 事件时间线取 evening 的 `events`（兼容旧的 `marketEvents` 与纯字符串格式）；当日 evening 尚无事件时，回退到最近一份带事件的 evening
+
+`DATA_BASE` 取自构建期环境变量 `VITE_DATA_BASE`，为空则使用同源相对路径。
+
+### ranking 子结构
+
+`ranking` 为可选的五档对象，每档是板块名称数组，前端按固定顺序渲染成两列表格（左列档位、右列板块，无表头）：
+
+```json
+"ranking": {
+  "s": ["板块A"],
+  "a": ["板块B"],
+  "b": ["板块C"],
+  "c": ["板块D"],
+  "d": ["板块X"]
+}
+```
+
+键名固定小写 `s`/`a`/`b`/`c`/`d`，对应 夯 / 顶级 / 人上人 / npc / 拉完了。缺字段、格式非法或某档为空时，评级表照常展示，该档显示占位符 `—`。
+
+字段完整定义见 [DATA_SPEC.md](./DATA_SPEC.md)。
+
+## 响应式
+
+断点 1100 / 960 / 860 / 640px。评级表与历史表格的列宽通过 CSS 变量统一声明（`.table-shell` 的 `--table-cols`），移动端档位列收窄为 `clamp(56px, 20vw, 92px)`、板块列 `minmax(0, 1fr)`，板块标签与表格文字在窄屏内自动换行，不产生横向滚动。
 
 ## 部署
 
-详见 [DEPLOY.md](./DEPLOY.md)。
+线上站点 `https://minthol.cn`（阿里云 ECS + nginx，站点根 `/var/www/cashpro/dist`，数据目录 `/var/www/cashpro/data`）。发布步骤、证书续约与排障见 [DEPLOY.md](./DEPLOY.md)。
+
+## 版本记录
+
+见 [CHANGELOG.md](./CHANGELOG.md)。

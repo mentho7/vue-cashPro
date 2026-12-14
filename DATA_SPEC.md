@@ -62,6 +62,13 @@ WorkBuddy 早盘定时任务生成，包含当日盘前分析的全部信息。
   "sentiment": "乐观",
   "bullishDirections": ["AI应用", "半导体", "大消费", "新能源"],
   "bearishDirections": ["银行", "地产链", "煤炭"],
+  "ranking": {
+    "s": ["AI应用"],
+    "a": ["半导体", "大消费"],
+    "b": ["新能源"],
+    "c": ["银行", "地产链"],
+    "d": ["煤炭"]
+  },
   "fullReport": "# 08月03日盘前计划\n\n## 一、宏观观察\n..."
 }
 ```
@@ -73,7 +80,22 @@ WorkBuddy 早盘定时任务生成，包含当日盘前分析的全部信息。
 | `sentiment` | string | ✅ | 仅限 `"乐观"` / `"谨慎"` / `"中性"` / `"悲观"` |
 | `bullishDirections` | string[] | ✅ | 利好板块名称，每项 2–6 字，建议 2–5 项 |
 | `bearishDirections` | string[] | ✅ | 利空板块名称，每项 2–6 字，建议 2–5 项 |
+| `ranking` | object | ⬜ | 板块研究评级，五档 `s`/`a`/`b`/`c`/`d`（对应 夯/顶级/人上人/npc/拉完了）；缺省时评级表照常展示，五档板块为空 |
 | `fullReport` | string | ✅ | 完整盘前计划 Markdown，不限长度 |
+
+### ranking 子结构
+
+| 键 | 展示档位 | 类型 | 说明 |
+|----|---------|------|------|
+| `s` | 夯（S） | string[] | 板块名称数组 |
+| `a` | 顶级（A） | string[] | 同上 |
+| `b` | 人上人（B） | string[] | 同上 |
+| `c` | npc（C） | string[] | 同上 |
+| `d` | 拉完了（D） | string[] | 同上 |
+
+> 五键固定小写，每键均为字符串数组；某档无板块时填 `[]`（不填 `["无"]`、`null`，也不省略键）。
+> 前端按 `S > A > B > C > D` 自上而下渲染两列表格（左列档位、右列板块，无表头），
+> 与 `bullishDirections` / `bearishDirections` 相互独立。
 
 ---
 
@@ -155,6 +177,13 @@ WorkBuddy 晚盘定时任务生成，包含命中验证 + 市场事件。
   "sentiment": "乐观 / 谨慎 / 中性 / 悲观 之一",
   "bullishDirections": ["板块A", "板块B", "板块C"],
   "bearishDirections": ["板块X", "板块Y"],
+  "ranking": {
+    "s": ["板块A"],
+    "a": ["板块B"],
+    "b": ["板块C"],
+    "c": ["板块D"],
+    "d": ["板块X"]
+  },
   "fullReport": "完整盘前计划 Markdown，结构如下：
 ## 一、宏观与消息面
 - 国际市场动态（美股/港股/汇率/大宗）

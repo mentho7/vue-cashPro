@@ -16,6 +16,7 @@
       <NavBar />
       <HeroSection :data="data.latest" />
       <PredictionCard :data="data.latest" @open-doc="openDoc(data.latest.fullReport)" />
+      <RankingCard :data="data.latest" />
       <DailyReview :data="data.latest" />
       <HistoryTable :data="data.latest" :events="data.events" :history="data.history" @open-doc="openRowDoc" />
       <FooterSection />
@@ -36,6 +37,7 @@ import NavBar from './components/NavBar.vue'
 import HeroSection from './components/HeroSection.vue'
 import DailyReview from './components/DailyReview.vue'
 import PredictionCard from './components/PredictionCard.vue'
+import RankingCard from './components/RankingCard.vue'
 import HistoryTable from './components/HistoryTable.vue'
 import FooterSection from './components/Footer.vue'
 import DocModal from './components/DocModal.vue'

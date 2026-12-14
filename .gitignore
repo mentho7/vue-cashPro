@@ -7,3 +7,16 @@ dist/
 .tmp_*
 *.log
 npm-debug.log*
+
+# 运行时数据（由外部定时任务生成后单独下发到服务器，不入库）
+public/data/morning/
+public/data/evening/
+public/data/data.json
+
+# 本地工具与会话产物
+.dsh-meow/
+pastes/
+
+# 本地分析笔记（含线上主机细节，不入库）
+PROJECT_NOTES.md
+FEATURE_DATA_FLOW.md

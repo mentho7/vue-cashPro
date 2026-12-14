@@ -468,6 +468,74 @@ body::after {
 }
 
 /* ═══════════════════════════════════════════════
+   板块研究评级表（ranking）
+   每档一张独立小卡：左列档位 夯 > 顶级 > 人上人 > npc > 拉完了，右列该档板块，无表头
+   ═══════════════════════════════════════════════ */
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+/* 档位小卡：左侧色条用 --tier-color 着色，档与档之间留空形成层次 */
+.rank-item {
+  display: grid;
+  /* 档位列随视口收放（64–118px），板块列 minmax(0,1fr) 才允许被压缩、触发换行 */
+  grid-template-columns: clamp(64px, 18vw, 118px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 14px 18px;
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(42,56,85,0.85);
+  border-left: 3px solid var(--tier-color);
+  background: rgba(15,26,46,0.55);
+}
+
+/* 档位：纯文字，颜色与左侧色条一致 */
+.rank-tier {
+  font-size: 15px; font-weight: 700;
+  color: var(--tier-color);
+  line-height: 1.35;
+  /* 窄屏下允许档位名折行，不撑破左列 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* 档位配色：红 → 金 → 紫 → 灰蓝 → 深灰 */
+.rank-item-s { --tier-color: #F2545B; }
+.rank-item-a { --tier-color: #C7A86A; }
+.rank-item-b { --tier-color: #A78BFA; }
+.rank-item-c { --tier-color: #8A9BB8; }
+.rank-item-d { --tier-color: #707C90; }
+
+.rank-sectors {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  min-width: 0;
+}
+
+.rank-sector {
+  display: inline-flex; align-items: center;
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: var(--r-full);
+  background: rgba(127,176,255,0.10);
+  font-size: 13px; font-weight: 500;
+  color: var(--text-body);
+  line-height: 1.4;
+  /* 窄屏时板块名在胶囊内自行换行，而不是把卡片撑出视口 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rank-sector-empty {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ═══════════════════════════════════════════════
    复盘报告 — 三列网格
    ═══════════════════════════════════════════════ */
 .review-grid-triple {
@@ -730,17 +798,21 @@ body::after {
 .timeline-tag {
   display: inline-flex;
   align-self: flex-start;
+  max-width: 100%;
   padding: 3px 10px;
   border-radius: 4px;
   font-size: 11px; font-weight: 600;
   letter-spacing: 0.02em;
   margin-top: 4px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 /* ═══════════════════════════════════════════════
    History Table
    ═══════════════════════════════════════════════ */
 .table-shell {
+  /* 列宽：日期/情绪/命中固定，摘要与盘后总结弹性，利好/利空按内容自适应 */
+  --table-cols: 110px 80px minmax(180px, 1.2fr) minmax(120px, 1fr) minmax(120px, 1fr) 90px minmax(160px, 1fr);
   border: 1px solid var(--card-border);
   border-radius: var(--r-lg);
   background: var(--card-alt);
@@ -750,7 +822,7 @@ body::after {
 
 .table-head {
   display: grid;
-  grid-template-columns: 110px 80px minmax(180px, 1fr) 130px 130px 90px minmax(160px, 1fr);
+  grid-template-columns: var(--table-cols);
   padding: 14px 28px;
   background: var(--header-row);
 }
@@ -765,7 +837,7 @@ body::after {
 
 .table-row {
   display: grid;
-  grid-template-columns: 110px 80px minmax(180px, 1fr) 130px 130px 90px minmax(160px, 1fr);
+  grid-template-columns: var(--table-cols);
   padding: 14px 28px;
   transition: background 0.2s;
 }
@@ -804,16 +876,20 @@ body::after {
 .table-td-tags {
   display: flex; flex-wrap: wrap; gap: 4px;
   align-items: flex-start;
+  min-width: 0;
   padding-top: 2px;
 }
 
 .table-tag-inline {
   display: inline-flex; align-items: center;
+  max-width: 100%;
   padding: 3px 10px;
   border-radius: var(--r-full);
   font-size: 11px; font-weight: 500;
   border: 1px solid;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 /* 命中结果 */
@@ -1204,9 +1280,11 @@ body::after {
    Responsive
    ═══════════════════════════════════════════════ */
 @media (max-width: 1100px) {
+  .table-shell {
+    --table-cols: 100px 68px minmax(140px, 1.2fr) minmax(100px, 1fr) minmax(100px, 1fr) 70px minmax(130px, 1fr);
+  }
   .table-head,
   .table-row {
-    grid-template-columns: 100px 68px minmax(140px, 1fr) 100px 100px 70px minmax(130px, 1fr);
     padding: 12px 18px;
   }
   .table-th { font-size: 11px; }
@@ -1215,10 +1293,12 @@ body::after {
 @media (max-width: 960px) {
   .pred-grid { grid-template-columns: 1fr; gap: 20px; }
 
-  .table-shell { border-radius: var(--r-md); }
+  .table-shell {
+    border-radius: var(--r-md);
+    --table-cols: 90px 62px minmax(130px, 1.2fr) minmax(90px, 1fr) minmax(90px, 1fr) 64px minmax(120px, 1fr);
+  }
   .table-head,
   .table-row {
-    grid-template-columns: 90px 62px minmax(130px, 1fr) 90px 90px 64px minmax(120px, 1fr);
     padding: 10px 14px;
   }
   .table-th { font-size: 10px; }
@@ -1263,8 +1343,10 @@ body::after {
 
   .table-head,
   .table-row {
-    grid-template-columns: 80px 56px minmax(110px, 1fr) 80px 80px 56px minmax(100px, 1fr);
     padding: 10px 10px;
+  }
+  .table-shell {
+    --table-cols: 80px 56px minmax(110px, 1.2fr) minmax(80px, 1fr) minmax(80px, 1fr) 56px minmax(100px, 1fr);
   }
   .table-th { font-size: 10px; letter-spacing: 0.02em; }
   .table-td { font-size: 11px; }
@@ -1277,6 +1359,11 @@ body::after {
 
   /* 三列网格 → 单列 */
   .review-grid-triple { grid-template-columns: 1fr; gap: 16px; }
+
+  /* 评级表：档位列收窄，板块区随视口自适应换行 */
+  .rank-item { grid-template-columns: clamp(56px, 20vw, 92px) minmax(0, 1fr); gap: 12px; padding: 12px 14px; }
+  .rank-tier { font-size: 14px; }
+  .rank-sector { padding: 4px 10px; font-size: 12px; }
 
   /* 环形图 + 时间线移动端 */
   .chart-card { padding: 22px 20px 20px; }
