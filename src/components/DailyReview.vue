@@ -40,14 +40,21 @@
         <EmptyState v-else hint="盘后数据尚未更新" title="暂无综合要点" variant="block" />
       </div>
     </div>
+
+    <!-- 复盘量化评分（v2.9.0）：显式 score 优先，缺失时按命中结果折算 -->
+    <ScoreCard :data="data" :history="history" />
   </section>
 </template>
 
 <script setup>
 import {hitResultClass, hitResultDescription, hitResultLabel} from '../utils/dataLoader.js'
 import EmptyState from './EmptyState.vue'
+import ScoreCard from './ScoreCard.vue'
 
-defineProps({ data: { type: Object, required: true } })
+defineProps({
+  data: { type: Object, required: true },
+  history: { type: Array, default: () => [] },
+})
 
 function hitIcon(r) {
   const m = { '准确命中': '✓', '小幅偏差': '≈', '明显偏差': '✗' }

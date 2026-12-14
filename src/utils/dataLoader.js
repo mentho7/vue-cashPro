@@ -321,6 +321,11 @@ function buildLatest(morning, evening) {
     bearishDirections: morning.bearishDirections || [],
     ranking:           morning.ranking || null,
     hitResult:         evening.hitResult || '',
+    // v2.9.0 复盘量化评分（可选字段，缺失时前端按命中结果折算）
+    score:             Number.isFinite(evening.score) ? evening.score : null,
+    scoreDetail:       evening.scoreDetail && typeof evening.scoreDetail === 'object'
+      ? evening.scoreDetail
+      : null,
     afterHoursSummary: evening.afterHoursSummary || '',
     fullReport:        morning.fullReport || '',
   }
@@ -408,6 +413,11 @@ function buildHistory(days) {
       // 旧数据没有该字段时为 null，热力图会把这类日期整列跳过
       ranking:           d.morning.ranking || null,
       hitResult:         d.evening.hitResult || '',
+      // v2.9.0：评分随历史行带入，评分趋势图与统计用
+      score:             Number.isFinite(d.evening.score) ? d.evening.score : null,
+      scoreDetail:       d.evening.scoreDetail && typeof d.evening.scoreDetail === 'object'
+        ? d.evening.scoreDetail
+        : null,
       afterHoursSummary: d.evening.afterHoursSummary || '',
       fullReport:        d.morning.fullReport || '',
     }))
@@ -686,15 +696,17 @@ export function rankingHeatmap(history = []) {
  */
 export function scoreTrend(history = []) {
   const points = history
-    .map(row => ({row, hit: normalizeHitResult(row.hitResult)}))
-    .filter(({hit}) => HIT_SCORE[hit] !== undefined)
+    .map(row => ({row, hit: normalizeHitResult(row.hitResult), raw: row.score}))
+    .filter(({hit, raw}) => HIT_SCORE[hit] !== undefined || Number.isFinite(raw))
     .slice()
     .reverse()
-    .map(({row, hit}) => ({
+    .map(({row, hit, raw}) => ({
       date: row.date,
       label: row.date.slice(5),
-      score: HIT_SCORE[hit],
+      // 数据侧显式给了 score 就优先用，否则按命中结果折算
+      score: Number.isFinite(raw) ? raw : HIT_SCORE[hit],
       hitResult: hit,
+      explicit: Number.isFinite(raw),
     }))
 
   return points.map((p, i) => {
@@ -702,4 +714,103 @@ export function scoreTrend(history = []) {
     const avg = window.reduce((sum, w) => sum + w.score, 0) / window.length
     return {...p, movingAvg: Math.round(avg * 10) / 10}
   })
+}
+
+/* ═══════════════════════════════════════════════
+   复盘量化评分（v2.9.0）
+
+   数据侧可在 evening JSON 里给出显式评分：
+     score:       0–100 的整数，当日预测的总评分
+     scoreDetail: { direction, timing, breadth } 各分项（可选，0–100）
+
+   缺失时由前端按命中结果折算（准确命中 100 / 小幅偏差 60 / 明显偏差 20），
+   并在 UI 上标注"按命中结果折算"，避免把折算值误当成数据侧真实评分。
+   ═══════════════════════════════════════════════ */
+
+/** 评分等级：把 0–100 映射成文字与配色 */
+export const SCORE_LEVELS = [
+  {min: 85, label: '优秀', color: '#16B981'},
+  {min: 70, label: '良好', color: '#3A7BD5'},
+  {min: 50, label: '及格', color: '#D9B44A'},
+  {min: 0,  label: '待改进', color: '#F2545B'},
+]
+
+/** 数值 → 评分等级对象 */
+export function scoreLevel(score) {
+  if (!Number.isFinite(score)) return null
+  return SCORE_LEVELS.find(l => score >= l.min) || SCORE_LEVELS[SCORE_LEVELS.length - 1]
+}
+
+/** 分项定义：展示顺序固定 */
+export const SCORE_PARTS = [
+  {key: 'direction', label: '方向', desc: '利好/利空板块的涨跌方向是否与预期一致'},
+  {key: 'timing',    label: '节奏', desc: '板块启动的时间点与持续性与预期是否吻合'},
+  {key: 'breadth',   label: '广度', desc: '命中的板块数量占预测板块总数的比例'},
+]
+
+/**
+ * 当日评分：显式 score 优先，缺失时按命中结果折算。
+ * 返回 { score, explicit, level, parts, hasParts } 或 null（无任何可用信息）。
+ */
+export function reviewScore(latest) {
+  if (!latest) return null
+
+  const explicit = Number.isFinite(latest.score) ? latest.score : null
+  const hit = normalizeHitResult(latest.hitResult)
+  const derived = HIT_SCORE[hit]
+
+  const score = explicit !== null ? explicit : (derived !== undefined ? derived : null)
+  if (score === null) return null
+
+  const rawParts = latest.scoreDetail && typeof latest.scoreDetail === 'object'
+    ? latest.scoreDetail
+    : null
+
+  const parts = SCORE_PARTS.map(part => {
+    const v = rawParts && Number.isFinite(rawParts[part.key]) ? rawParts[part.key] : null
+    return {...part, value: v}
+  })
+
+  return {
+    score,
+    explicit: explicit !== null,
+    level: scoreLevel(score),
+    parts,
+    hasParts: parts.some(p => p.value !== null),
+  }
+}
+
+/**
+ * 评分趋势统计：均值、最高、最低、近期走向。
+ */
+export function scoreSummary(history = []) {
+  const points = scoreTrend(history)
+  if (!points.length) return null
+
+  const scores = points.map(p => p.score)
+  const sum = scores.reduce((a, b) => a + b, 0)
+  const avg = sum / scores.length
+
+  // 最近 3 期与之前 3 期对比，判断在变好还是变差
+  let trend = 'flat'
+  if (points.length >= 4) {
+    const recent = points.slice(-3)
+    const earlier = points.slice(-6, -3)
+    if (earlier.length) {
+      const rAvg = recent.reduce((a, p) => a + p.score, 0) / recent.length
+      const eAvg = earlier.reduce((a, p) => a + p.score, 0) / earlier.length
+      if (rAvg - eAvg >= 5) trend = 'up'
+      else if (eAvg - rAvg >= 5) trend = 'down'
+    }
+  }
+
+  return {
+    count: points.length,
+    avg: Math.round(avg * 10) / 10,
+    max: Math.max(...scores),
+    min: Math.min(...scores),
+    latest: points[points.length - 1].score,
+    trend,
+    level: scoreLevel(Math.round(avg)),
+  }
 }

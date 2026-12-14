@@ -132,8 +132,33 @@ WorkBuddy 晚盘定时任务生成，包含命中验证 + 市场事件。
 |------|------|------|------|
 | `date` | string | ✅ | 严格 `YYYY-MM-DD`，必须与文件名日期一致 |
 | `hitResult` | string | ✅ | 仅限 `"准确命中"` / `"小幅偏差"` / `"明显偏差"` |
+| `score` | number | ⬜ | 当日预测总评分，0–100 整数（v2.9.0）。缺失时前端按 `hitResult` 折算（准确命中 100 / 小幅偏差 60 / 明显偏差 20） |
+| `scoreDetail` | object | ⬜ | 分项评分（v2.9.0），各值 0–100：`direction`（方向）/ `timing`（节奏）/ `breadth`（广度）。缺失或某项非法时该分项显示 `—` |
 | `afterHoursSummary` | string | ✅ | 80–200 字，描述今日实际走势与预测的对比 |
 | `marketEvents` | array | ✅ | 当天或近期值得关注的市场事件，建议 3–6 条 |
+
+### score / scoreDetail（v2.9.0 新增，均可选）
+
+```json
+{
+  "date": "2026-12-14",
+  "hitResult": "准确命中",
+  "score": 88,
+  "scoreDetail": { "direction": 92, "timing": 80, "breadth": 88 },
+  "afterHoursSummary": "...",
+  "events": []
+}
+```
+
+| 分项 | 含义 |
+|---|---|
+| `direction` | 利好/利空板块的涨跌方向是否与预期一致 |
+| `timing` | 板块启动的时间点与持续性与预期是否吻合 |
+| `breadth` | 命中的板块数量占预测板块总数的比例 |
+
+> 两个字段都**可选**：不提供时行为与 v2.8.0 一致（前端按 `hitResult` 折算并在 UI 上标注「按命中结果折算的参考评分」），旧数据无需回填。
+>
+> 评分等级：≥85 优秀（绿）/ ≥70 良好（蓝）/ ≥50 及格（金）/ <50 待改进（红）。
 
 ### marketEvents 元素结构
 

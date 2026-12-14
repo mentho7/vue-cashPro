@@ -50,7 +50,7 @@
       tag="市场复盘与命中验证"
       @retry="retryToday"
     >
-      <DailyReview :data="latest" />
+      <DailyReview :data="latest" :history="history" />
     </SectionBoundary>
 
     <!-- 历史记录：独立加载链，不受今日数据影响 -->
