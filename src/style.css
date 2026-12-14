@@ -1528,6 +1528,106 @@ body::after {
 .empty-state-warn .empty-state-icon { color: var(--red); opacity: 0.85; }
 .empty-state-warn .empty-state-title { color: var(--red); }
 
+/* ═══════════════════════════════════════════════
+   数据不完整提示（历史链部分失败）
+   ═══════════════════════════════════════════════ */
+.data-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(217,180,74,0.34);
+  background: rgba(217,180,74,0.07);
+}
+
+.data-notice-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.data-notice-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+  color: #0B1626;
+  background: #D9B44A;
+}
+
+.data-notice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.data-notice-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #D9B44A;
+}
+
+.data-notice-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.data-notice-toggle {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--blue-light);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.data-notice-toggle:hover { color: var(--text-primary); }
+
+.data-notice-dates {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.7;
+  word-break: break-all;
+}
+
+.data-notice-retry {
+  flex-shrink: 0;
+  padding: 7px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(217,180,74,0.4);
+  border-radius: var(--r-full);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.data-notice-retry:hover {
+  background: rgba(217,180,74,0.16);
+  border-color: rgba(217,180,74,0.62);
+}
+
+.data-notice-retry:focus-visible,
+.data-notice-toggle:focus-visible {
+  outline: 2px solid rgba(127,176,255,0.55);
+  outline-offset: 2px;
+}
+
 /* 动画降级：系统开启"减少动态效果"时停掉流光与旋转 */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -1693,6 +1793,10 @@ body::after {
   .sk-table-head,
   .sk-table-row { padding: 12px 14px; }
   .sk-chart-card { padding: 22px 20px 20px; }
+
+  /* 不完整提示窄屏改为纵向堆叠 */
+  .data-notice { flex-direction: column; align-items: stretch; gap: 12px; }
+  .data-notice-retry { align-self: flex-start; }
 
   /* 环形图 + 时间线移动端 */
   .chart-card { padding: 22px 20px 20px; }

@@ -84,6 +84,24 @@
       </div>
     </div>
 
+    <!-- 历史数据不完整提示（v2.4.0）：部分日期请求失败，历史表会缺行 -->
+    <div v-if="incomplete" class="data-notice" role="status">
+      <div class="data-notice-main">
+        <span aria-hidden="true" class="data-notice-icon">!</span>
+        <div class="data-notice-text">
+          <p class="data-notice-title">历史数据不完整</p>
+          <p class="data-notice-desc">
+            有 {{ failedDates.length }} 个日期的数据未能取回，历史表与成功率统计可能偏少。
+            <button class="data-notice-toggle" type="button" @click="showFailed = !showFailed">
+              {{ showFailed ? '收起' : '查看受影响日期' }}
+            </button>
+          </p>
+          <p v-if="showFailed" class="data-notice-dates">{{ failedDates.join('、') }}</p>
+        </div>
+      </div>
+      <button class="data-notice-retry" type="button" @click="$emit('retry-history')">重新加载历史</button>
+    </div>
+
     <!-- Table -->
     <div v-if="history.length" class="table-shell">
       <div class="table-head">
@@ -138,17 +156,22 @@
 </template>
 
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {hitResultClass, hitResultLabel, sentimentLabel, sentimentTextClass} from '../utils/dataLoader.js'
 
 const props = defineProps({
   /* 今日数据可能尚未到达（历史链独立加载），此处允许为 null */
   data: { type: Object, default: null },
   history: { type: Array, required: true },
-  events: { type: Array, default: () => [] }
+  events: { type: Array, default: () => [] },
+  /* 请求失败的历史日期：非空表示本次加载不完整 */
+  failedDates: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['open-doc'])
+const emit = defineEmits(['open-doc', 'retry-history'])
+
+const showFailed = ref(false)
+const incomplete = computed(() => props.failedDates.length > 0)
 
 /* ── 行点击：展示该行日期当天的盘前计划（fullReport 在加载历史时已随行带入）── */
 function openDoc(row) {

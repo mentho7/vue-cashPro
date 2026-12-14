@@ -66,7 +66,14 @@
       tag="历史记录"
       @retry="retryHistory"
     >
-      <HistoryTable :data="latest" :events="events" :history="history" @open-doc="openRowDoc" />
+      <HistoryTable
+        :data="latest"
+        :events="events"
+        :failed-dates="failedDates"
+        :history="history"
+        @open-doc="openRowDoc"
+        @retry-history="retryHistory"
+      />
     </SectionBoundary>
 
     <FooterSection />
@@ -101,6 +108,7 @@ const todayError = ref('')
 const history = ref([])
 const events = ref([])
 const historyState = ref('loading')
+const failedDates = ref([])
 
 const historyError = ref('')
 
@@ -143,10 +151,12 @@ async function loadHistoryChain() {
     const res = await loadHistory()
     history.value = res.history
     events.value = res.events
+    failedDates.value = res.failedDates || []
     historyState.value = res.history.length ? 'ready' : 'empty'
   } catch (err) {
     history.value = []
     events.value = []
+    failedDates.value = []
     historyState.value = 'error'
     historyError.value = err.message || '历史数据加载失败'
   }

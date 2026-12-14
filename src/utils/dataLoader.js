@@ -105,17 +105,47 @@ let historyPromise = null
 
 /* ─── fetch 封装 ────────────────────────────── */
 
-async function fetchJSON(url) {
+/* 可重试的错误：网络层失败、超时、5xx。404 / 非 JSON 回退属于"文件不存在"，重试没有意义。 */
+function isRetryable(err) {
+  if (!err) return false
+  if (err.retryable === true) return true
+  const s = err.status
+  return typeof s === 'number' ? s >= 500 : true
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+/**
+ * 单次请求（不含重试）。
+ * 网络层失败统一转成中文文案；状态码与是否非 JSON 挂在 err 上供上层判断。
+ */
+async function fetchOnce(url, timeoutMs) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = controller && timeoutMs
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : null
+
   let resp
   try {
-    resp = await fetch(url, { cache: 'no-cache' })
-  } catch {
-    // 浏览器原生的 "Failed to fetch" 不适合直接展示给用户
-    throw new Error('网络请求失败，请检查网络连接')
+    resp = await fetch(url, {
+      cache: 'no-cache',
+      signal: controller ? controller.signal : undefined,
+    })
+  } catch (e) {
+    const err = new Error(e && e.name === 'AbortError' ? '请求超时' : '网络请求失败，请检查网络连接')
+    err.retryable = true          // 网络层失败值得再试一次
+    err.network = true
+    throw err
+  } finally {
+    if (timer) clearTimeout(timer)
   }
+
   if (!resp.ok) {
     const err = new Error(resp.status >= 500 ? '服务端暂时不可用' : `请求失败（HTTP ${resp.status}）`)
     err.status = resp.status
+    err.retryable = resp.status >= 500
     throw err
   }
 
@@ -128,8 +158,47 @@ async function fetchJSON(url) {
     const err = new Error('返回内容不是 JSON')
     err.status = 404          // 按"文件不存在"处理
     err.nonJSON = true
+    err.retryable = false
     throw err
   }
+}
+
+/* 重试统计：供 UI 提示"已自动重试" */
+let retryCount = 0
+
+/** 读取累计自动重试次数（用于诊断与提示） */
+export function getRetryCount() { return retryCount }
+
+export function resetRetryCount() { retryCount = 0 }
+
+/**
+ * 带一次自动重试的请求（v2.4.0）。
+ *
+ * - 网络失败 / 超时 / 5xx：重试一次，间隔 400ms 后 800ms 指数退避
+ * - 404 / 非 JSON 回退：文件本来就不存在，不重试
+ * - 第二次仍失败：抛出原始错误，由上层渲染失败态
+ */
+async function fetchJSON(url, options = {}) {
+  const {retries = 1, timeoutMs = 15000, baseDelay = 400} = options
+
+  let lastErr
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fetchOnce(url, timeoutMs)
+    } catch (err) {
+      lastErr = err
+      const canRetry = attempt < retries && isRetryable(err)
+      if (!canRetry) break
+
+      retryCount++
+      console.warn(
+        `[CashPro] 请求失败，${baseDelay * Math.pow(2, attempt)}ms 后重试 (${attempt + 1}/${retries}):`,
+        url, err.message
+      )
+      await sleep(baseDelay * Math.pow(2, attempt))
+    }
+  }
+  throw lastErr
 }
 
 /** 缺失（404 / 非 JSON 回退）视为"文件还没生成"，返回 null；网络与服务端错误照常抛出 */
@@ -206,13 +275,23 @@ async function fetchHistory() {
   const history = buildHistory(days)
   const events = buildEvents(evening, days)
 
+  // 部分日期请求失败：历史表会缺行，必须让用户知道，而不是静默当作"那天没数据"
+  const failedDates = days.filter(d => d.failed).map(d => d.date).sort().reverse()
+
   console.log('[CashPro] 历史数据加载完成:', {
     source: manifest ? 'manifest' : 'scan',
     historyCount: history.length,
     eventsCount: events.length,
+    failedDates: failedDates.length,
   })
 
-  return { history, events, source: manifest ? 'manifest' : 'scan' }
+  return {
+    history,
+    events,
+    source: manifest ? 'manifest' : 'scan',
+    failedDates,
+    incomplete: failedDates.length > 0,
+  }
 }
 
 export function clearCache() {
