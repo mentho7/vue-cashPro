@@ -16,7 +16,7 @@
         <div class="rank-tier">{{ tier.label }}</div>
         <div class="rank-sectors">
           <span v-for="name in tier.sectors" :key="name" class="rank-sector">{{ name }}</span>
-          <span v-if="!tier.sectors.length" class="rank-sector-empty">—</span>
+          <EmptyState v-if="!tier.sectors.length" title="—" variant="inline" />
         </div>
       </div>
     </div>
@@ -26,6 +26,7 @@
 <script setup>
 import {computed} from 'vue'
 import {rankingRows} from '../utils/dataLoader.js'
+import EmptyState from './EmptyState.vue'
 
 const props = defineProps({ data: { type: Object, required: true } })
 

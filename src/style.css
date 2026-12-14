@@ -1528,6 +1528,46 @@ body::after {
 .empty-state-warn .empty-state-icon { color: var(--red); opacity: 0.85; }
 .empty-state-warn .empty-state-title { color: var(--red); }
 
+/* ── 胶囊形态：方向标签、评级档位等标签位 ── */
+.empty-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 16px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--card-border);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ── 行内形态：表格单元格、字段位 ── */
+.empty-inline {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* 卡片内部的 block 空态：去掉虚线外框，避免卡片套卡片 */
+.review-card-triple .empty-state,
+.pred-summary .empty-state {
+  margin: 0 24px;
+  padding: 22px 16px;
+  border: none;
+  background: rgba(127,176,255,0.04);
+}
+
+.pred-summary .empty-state { margin: 0; }
+
+.review-card-triple .empty-state-title,
+.pred-summary .empty-state-title { font-size: 13px; }
+
+.review-card-triple .empty-state-hint,
+.pred-summary .empty-state-hint { font-size: 12px; }
+
+.review-card-triple .empty-state-icon,
+.pred-summary .empty-state-icon { width: 28px; height: 28px; }
+
 /* ═══════════════════════════════════════════════
    数据不完整提示（历史链部分失败）
    ═══════════════════════════════════════════════ */

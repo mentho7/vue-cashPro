@@ -14,19 +14,22 @@
         <div class="review-card-triple-top accent-blue"></div>
         <div class="review-card-triple-icon icon-blue">走势</div>
         <h3 class="review-card-triple-title">市场走势回顾</h3>
-        <p class="review-card-triple-text">{{ data.summary }}</p>
+        <p v-if="data.summary" class="review-card-triple-text">{{ data.summary }}</p>
+        <EmptyState v-else hint="今日盘前摘要尚未生成" title="暂无走势回顾" variant="block" />
       </div>
 
       <div class="review-card-triple">
         <div class="review-card-triple-top accent-gold"></div>
         <div class="review-card-triple-icon icon-gold">方向</div>
         <h3 class="review-card-triple-title">方向判断验证</h3>
-        <div :class="hitResultClass(data.hitResult)" class="hit-badge-lg review-hit-center">
-          <span class="hit-badge-icon">{{ hitIcon(data.hitResult) }}</span>
-          <span class="hit-badge-text">{{ hitResultLabel(data.hitResult) || '—' }}</span>
-        </div>
-        <p v-if="data.hitResult" class="review-card-triple-text">{{ hitDesc(data.hitResult) }}</p>
-        <p v-else class="review-card-triple-text">盘后数据尚未更新</p>
+        <template v-if="data.hitResult">
+          <div :class="hitResultClass(data.hitResult)" class="hit-badge-lg review-hit-center">
+            <span class="hit-badge-icon">{{ hitIcon(data.hitResult) }}</span>
+            <span class="hit-badge-text">{{ hitResultLabel(data.hitResult) }}</span>
+          </div>
+          <p class="review-card-triple-text">{{ hitDesc(data.hitResult) }}</p>
+        </template>
+        <EmptyState v-else hint="盘后数据尚未更新" title="暂无命中结果" variant="block" />
       </div>
 
       <div class="review-card-triple">
@@ -34,7 +37,7 @@
         <div class="review-card-triple-icon icon-green">综合</div>
         <h3 class="review-card-triple-title">综合要点提炼</h3>
         <p v-if="data.afterHoursSummary" class="review-card-triple-text">{{ data.afterHoursSummary }}</p>
-        <p v-else class="review-card-triple-text">盘后数据尚未更新</p>
+        <EmptyState v-else hint="盘后数据尚未更新" title="暂无综合要点" variant="block" />
       </div>
     </div>
   </section>
@@ -42,6 +45,7 @@
 
 <script setup>
 import {hitResultClass, hitResultDescription, hitResultLabel} from '../utils/dataLoader.js'
+import EmptyState from './EmptyState.vue'
 
 defineProps({ data: { type: Object, required: true } })
 

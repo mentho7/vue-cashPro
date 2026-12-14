@@ -138,9 +138,13 @@
             <span v-for="d in row._bearish" :key="d" :title="d" class="table-tag-inline dir-tag-bearish">{{ d }}</span>
           </span>
           <span :class="hitResultClass(row.hitResult)" class="table-td table-td-hit">
-            {{ hitResultLabel(row.hitResult) }}
+            <template v-if="row.hitResult">{{ hitResultLabel(row.hitResult) }}</template>
+            <EmptyState v-else title="—" variant="inline" />
           </span>
-          <span class="table-td table-td-after">{{ row._after || '—' }}</span>
+          <span class="table-td table-td-after">
+            <template v-if="row._after">{{ row._after }}</template>
+            <EmptyState v-else title="—" variant="inline" />
+          </span>
         </div>
       </div>
 
@@ -149,15 +153,19 @@
       </div>
     </div>
 
-    <div v-else class="card">
-      <div class="review-body">暂无历史数据</div>
-    </div>
+    <EmptyState
+      v-else
+      hint="服务器上还没有可回溯的历史 JSON，等首份历史数据生成后自动出现。"
+      title="暂无可回溯的历史数据"
+      variant="block"
+    />
   </section>
 </template>
 
 <script setup>
 import {computed, ref} from 'vue'
 import {hitResultClass, hitResultLabel, sentimentLabel, sentimentTextClass} from '../utils/dataLoader.js'
+import EmptyState from './EmptyState.vue'
 
 const props = defineProps({
   /* 今日数据可能尚未到达（历史链独立加载），此处允许为 null */

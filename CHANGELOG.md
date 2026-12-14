@@ -2,6 +2,44 @@
 
 本项目遵循语义化版本：`MAJOR.MINOR.PATCH`。
 
+## v2.5.0 — 2026-12-14
+
+### 新增
+
+- **`EmptyState.vue` 扩展为三种形态**，覆盖全部数据缺失场景：
+  - `block` — 区块级 / 卡片内整块缺失（虚线卡片 + 图标 + 标题 + 提示 + 可选按钮）
+  - `inline` — 表格单元格、字段位（一行灰色文字，默认 `—`）
+  - `tag` — 方向标签、评级档位等标签位（与 `.dir-tag` 同尺寸胶囊）
+- **`tone` 配色**：`muted`（数据缺失，中性灰）/ `warn`（加载失败，红色）。
+
+### 变更
+
+卡片内部的数据缺失占位从**七处五套写法**统一到同一个组件：
+
+| 位置 | 原写法 | 现形态 |
+|---|---|---|
+| `PredictionCard` 利好/利空方向为空 | `.dir-tag-empty` + 「暂无」 | `tag` |
+| `PredictionCard` 摘要为空 | 渲染空 `<p>`（整块空白） | `block` |
+| `RankingCard` 档位为空 | `.rank-sector-empty` + 「—」 | `inline` |
+| `DailyReview` 命中结果为空 | 纯文字「盘后数据尚未更新」 | `block` |
+| `DailyReview` 综合要点为空 | 同上 | `block` |
+| `HistoryTable` 命中结果 / 盘后总结为空 | 模板里 `|| '—'` | `inline` |
+| `HistoryTable` 整体无历史 | 旧 `.review-body` 样式 | `block` |
+
+### 优化
+
+- **卡片内 `block` 空态去掉虚线外框**、缩小图标与字号，避免「卡片套卡片」的视觉噪音。
+- **删除旧类**：`.dir-tag-empty`、`.rank-sector-empty` 不再使用。
+
+### 验证
+
+- `npm run build` 通过（Vite 8.2.0，CSS 31.00 kB / JS 107.19 kB）。
+- 无头 Chrome + CDP 实测：正常数据下出现 2 个 block + 5 个 inline 占位，旧类计数全为 0；全部数据缺失时四个区块级空态文案准确；390px 无横向溢出。
+
+### 数据契约
+
+不变。
+
 ## v2.4.0 — 2026-12-14
 
 ### 新增

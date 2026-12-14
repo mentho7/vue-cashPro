@@ -25,7 +25,7 @@
           <span class="pred-block-label">利好方向</span>
           <div class="dir-tags">
             <span v-for="dir in data.bullishDirections" :key="dir" class="dir-tag dir-tag-bullish">{{ dir }}</span>
-            <span v-if="!data.bullishDirections?.length" class="dir-tag dir-tag-empty">暂无</span>
+            <EmptyState v-if="!data.bullishDirections?.length" title="暂无" variant="tag" />
           </div>
         </div>
 
@@ -34,7 +34,7 @@
           <span class="pred-block-label">利空方向</span>
           <div class="dir-tags">
             <span v-for="dir in data.bearishDirections" :key="dir" class="dir-tag dir-tag-bearish">{{ dir }}</span>
-            <span v-if="!data.bearishDirections?.length" class="dir-tag dir-tag-empty">暂无</span>
+            <EmptyState v-if="!data.bearishDirections?.length" title="暂无" variant="tag" />
           </div>
         </div>
       </div>
@@ -42,7 +42,8 @@
       <!-- 总结原文 -->
       <div class="pred-summary">
         <span class="pred-summary-label">观点摘要</span>
-        <p class="pred-summary-text">{{ data.summary }}</p>
+        <p v-if="data.summary" class="pred-summary-text">{{ data.summary }}</p>
+        <EmptyState v-else hint="今日盘前摘要尚未生成" title="暂无观点摘要" variant="block" />
       </div>
 
       <!-- 点击提示 -->
@@ -59,6 +60,7 @@
 
 <script setup>
 import {sentimentClass, sentimentIcon, sentimentLabel} from '../utils/dataLoader.js'
+import EmptyState from './EmptyState.vue'
 
 const props = defineProps({ data: { type: Object, required: true } })
 defineEmits(['open-doc'])
