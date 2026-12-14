@@ -161,6 +161,12 @@ sh scripts/gen-manifest.sh /var/www/cashpro/data
 
 `tone` 区分 `muted`（数据缺失）与 `warn`（加载失败）。区块级空态由 `SectionBoundary.vue` 统一渲染，卡片内部由各组件直接使用该组件。
 
+### 首屏优化
+
+- **DocModal 按需加载**：报告弹窗（含手写 Markdown 渲染器）拆成独立 chunk，首次点击时才 `import()`，不进首屏包。
+- **数据预加载**：`main.js` 在挂载前启动两条加载链，与 Vue 初始化并行；Promise 缓存保证不产生重复请求。
+- **极光背景**：`blur(24px)` + 独立合成层，滚动时不再每帧重算整屏模糊。
+
 ### ranking 子结构
 
 `ranking` 为可选的五档对象，每档是板块名称数组，前端按固定顺序渲染成两列表格（左列档位、右列板块，无表头）：

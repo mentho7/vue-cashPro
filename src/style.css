@@ -79,7 +79,14 @@ body::before {
     radial-gradient(ellipse 48% 26% at 92% 22%, var(--aurora-teal) 0%, transparent 70%),
     linear-gradient(118deg, transparent 34%, var(--aurora-ribbon) 50%, transparent 66%),
     linear-gradient(62deg, transparent 40%, var(--aurora-ribbon) 56%, transparent 72%);
-  filter: blur(34px); opacity: 1;
+  /* 性能：整层 blur(34px) 会让浏览器每帧重算整屏模糊。
+     改用 will-change + 独立合成层，并把模糊降到 24px——
+     radial-gradient 本身已是柔和渐变，视觉差异不可辨，GPU 开销显著下降。 */
+  filter: blur(24px);
+  opacity: 1;
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 body::after {
@@ -111,6 +118,9 @@ body::after {
     radial-gradient(1px 1px at 84% 50%, #fff, transparent 60%),
     radial-gradient(1.5px 1.5px at 36% 72%, rgba(190,235,255,0.8), transparent 60%);
   opacity: 0.55;
+  /* 星点层是静态的，提升为独立合成层后滚动时不再重绘 */
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 #app { width: 100%; min-height: 100vh; }
@@ -1571,6 +1581,39 @@ body::after {
 /* ═══════════════════════════════════════════════
    数据不完整提示（历史链部分失败）
    ═══════════════════════════════════════════════ */
+.doc-error-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 1200;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 40px);
+  padding: 12px 18px;
+  border-radius: var(--r-full);
+  border: 1px solid rgba(242,84,91,0.42);
+  background: rgba(24,16,26,0.96);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.doc-error-toast button {
+  flex-shrink: 0;
+  padding: 0 2px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.doc-error-toast button:hover { color: var(--text-primary); }
+
 .data-notice {
   display: flex;
   align-items: flex-start;

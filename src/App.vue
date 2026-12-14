@@ -78,7 +78,16 @@
 
     <FooterSection />
 
-    <DocModal
+    <!-- 报告组件加载失败提示（极少数弱网情况） -->
+    <div v-if="docError" class="doc-error-toast" role="alert">
+      <span>{{ docError }}</span>
+      <button aria-label="关闭提示" type="button" @click="docError = ''">&times;</button>
+    </div>
+
+    <!-- DocModal 按需加载：首次打开报告时才拉取组件 chunk，不进首屏包 -->
+    <component
+      :is="DocModalComp"
+      v-if="DocModalComp"
       :raw-markdown="docMarkdown"
       :show="showModal"
       @close="showModal = false"
@@ -87,7 +96,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref} from 'vue'
+import {computed, onMounted, ref, shallowRef} from 'vue'
 import {loadHistory, loadToday, resetHistory, resetToday} from './utils/dataLoader.js'
 import NavBar from './components/NavBar.vue'
 import HeroSection from './components/HeroSection.vue'
@@ -96,8 +105,29 @@ import PredictionCard from './components/PredictionCard.vue'
 import RankingCard from './components/RankingCard.vue'
 import HistoryTable from './components/HistoryTable.vue'
 import FooterSection from './components/Footer.vue'
-import DocModal from './components/DocModal.vue'
 import SectionBoundary from './components/SectionBoundary.vue'
+
+/* ── DocModal 懒加载 ──────────────────────
+ * 弹窗内含手写 Markdown 渲染器，只在用户点击报告时才需要。
+ * 用动态 import 拆成独立 chunk，首屏 JS 完全不含这部分代码。
+ */
+const DocModalComp = shallowRef(null)
+let docModalLoading = null
+
+/** 首次打开前加载 chunk；并发点击只触发一次请求 */
+function ensureDocModal() {
+  if (DocModalComp.value) return Promise.resolve()
+  if (!docModalLoading) {
+    docModalLoading = import('./components/DocModal.vue')
+      .then(mod => { DocModalComp.value = mod.default })
+      .catch(err => {
+        // 加载失败不缓存，下次点击可重试
+        docModalLoading = null
+        throw err
+      })
+  }
+  return docModalLoading
+}
 
 /* ── 今日链：morning + evening，2 个请求 ── */
 const latest = ref(null)
@@ -114,6 +144,7 @@ const historyError = ref('')
 
 const showModal = ref(false)
 const docMarkdown = ref('')
+const docError = ref('')
 
 /* ── 首屏：日期位与标题在数据到达前给中性占位 ── */
 const heroData = computed(() => ({ date: latest.value?.date || '今日' }))
@@ -176,9 +207,16 @@ function retryHistory() {
 }
 
 /* ── 打开盘前计划弹窗 ──────────────────── */
-function openDoc(md) {
+async function openDoc(md) {
   docMarkdown.value = md || ''
-  showModal.value = true
+  try {
+    await ensureDocModal()
+    showModal.value = true
+  } catch (err) {
+    console.error('[CashPro] 报告组件加载失败:', err)
+    docError.value = '报告组件加载失败，请检查网络后重试'
+    showModal.value = false
+  }
 }
 
 /* ── 表格行点击：payload 来自 HistoryTable ── */
