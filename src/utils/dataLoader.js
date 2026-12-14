@@ -404,6 +404,9 @@ function buildHistory(days) {
       sentiment:         d.morning.sentiment || '中性',
       bullishDirections: d.morning.bullishDirections || [],
       bearishDirections: d.morning.bearishDirections || [],
+      // ranking 用于 v2.7.0 的板块评级变动热力图；
+      // 旧数据没有该字段时为 null，热力图会把这类日期整列跳过
+      ranking:           d.morning.ranking || null,
       hitResult:         d.evening.hitResult || '',
       afterHoursSummary: d.evening.afterHoursSummary || '',
       fullReport:        d.morning.fullReport || '',
@@ -559,4 +562,117 @@ export function hitResultDescription(r) {
     '明显偏差': '方向判断错误，板块涨跌与预期明显不符。',
   }
   return m[r] || ''
+}
+
+/* ═══════════════════════════════════════════════
+   图表聚合（v2.7.0）
+   全部基于前端已拉取的历史 JSON 计算，不需要后端。
+   ═══════════════════════════════════════════════ */
+
+/** 情绪 → 数值（-1 悲观 … +1 乐观），用于趋势线纵轴 */
+const SENTIMENT_SCORE = {
+  '悲观': -1,
+  '谨慎': -0.5,
+  '中性': 0,
+  '乐观': 0.5,
+  '狂热': 1,
+}
+
+/** 命中结果 → 得分，用于评分趋势 */
+const HIT_SCORE = {
+  '准确命中': 100,
+  '小幅偏差': 60,
+  '明显偏差': 20,
+}
+
+/**
+ * 情绪趋势线数据。
+ * history 是「新 → 旧」，图表需要「旧 → 新」，这里翻转。
+ * 无有效情绪的日期不出现在结果里（避免纵轴出现空洞）。
+ */
+export function sentimentTrend(history = []) {
+  return history
+    .filter(row => SENTIMENT_SCORE[row.sentiment] !== undefined)
+    .slice()
+    .reverse()
+    .map(row => ({
+      date: row.date,
+      label: row.date.slice(5),          // MM-DD，横轴更紧凑
+      score: SENTIMENT_SCORE[row.sentiment],
+      sentiment: row.sentiment,
+    }))
+}
+
+/**
+ * 板块评级变动热力图数据。
+ *
+ * 返回 { dates, sectors, cells }：
+ *   dates   — 升序日期（横轴）
+ *   sectors — 出现过的全部板块名（纵轴），按最高档位排序
+ *   cells   — [xIndex, yIndex, tierIndex] 三元组，tierIndex 0=夯 … 4=拉完了
+ *
+ * history 行里可能没有 ranking 字段（旧数据），这类日期整列跳过。
+ */
+export function rankingHeatmap(history = []) {
+  const rows = history
+    .filter(row => row.ranking && typeof row.ranking === 'object')
+    .slice()
+    .reverse()                          // 旧 → 新
+
+  if (!rows.length) return {dates: [], sectors: [], cells: []}
+
+  const dates = rows.map(row => row.date)
+
+  // 板块 → 出现过的最高档位（数字越小越好），用于纵轴排序
+  const bestTier = new Map()
+  rows.forEach(row => {
+    RANKING_TIERS.forEach((tier, idx) => {
+      sectorNames(row.ranking[tier.key]).forEach(name => {
+        const prev = bestTier.get(name)
+        if (prev === undefined || idx < prev) bestTier.set(name, idx)
+      })
+    })
+  })
+
+  const sectors = [...bestTier.keys()].sort((a, b) => {
+    const d = bestTier.get(a) - bestTier.get(b)
+    return d !== 0 ? d : a.localeCompare(b, 'zh-Hans-CN')
+  })
+
+  const sectorIndex = new Map(sectors.map((name, i) => [name, i]))
+  const cells = []
+
+  rows.forEach((row, x) => {
+    RANKING_TIERS.forEach((tier, tierIdx) => {
+      sectorNames(row.ranking[tier.key]).forEach(name => {
+        const y = sectorIndex.get(name)
+        if (y !== undefined) cells.push([x, y, tierIdx])
+      })
+    })
+  })
+
+  return {dates, sectors, cells}
+}
+
+/**
+ * 评分趋势：把命中结果折算成 0–100 分，并给出 3 期滚动均值。
+ * 无命中结果的日期跳过。
+ */
+export function scoreTrend(history = []) {
+  const points = history
+    .filter(row => HIT_SCORE[row.hitResult] !== undefined)
+    .slice()
+    .reverse()
+    .map(row => ({
+      date: row.date,
+      label: row.date.slice(5),
+      score: HIT_SCORE[row.hitResult],
+      hitResult: row.hitResult,
+    }))
+
+  return points.map((p, i) => {
+    const window = points.slice(Math.max(0, i - 2), i + 1)
+    const avg = window.reduce((sum, w) => sum + w.score, 0) / window.length
+    return {...p, movingAvg: Math.round(avg * 10) / 10}
+  })
 }

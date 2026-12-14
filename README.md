@@ -166,6 +166,21 @@ sh scripts/gen-manifest.sh /var/www/cashpro/data
 - **DocModal 按需加载**：报告弹窗（含手写 Markdown 渲染器）拆成独立 chunk，首次点击时才 `import()`，不进首屏包。
 - **数据预加载**：`main.js` 在挂载前启动两条加载链，与 Vue 初始化并行；Promise 缓存保证不产生重复请求。
 - **极光背景**：`blur(24px)` + 独立合成层，滚动时不再每帧重算整屏模糊。
+- **ECharts 按需加载**：图表库（610 kB）由 `ChartCard.vue` 动态 import，只在历史区块真的要画图时才下载；样式常量在 `chartTheme.js`，可安全同步引入。
+
+### 图表可视化
+
+历史区块新增三个图表，数据全部由已拉取的历史 JSON 在前端聚合，无需后端：
+
+| 图表 | 组件 | 数据来源 |
+|---|---|---|
+| 散户情绪趋势线 | `SentimentTrendChart.vue` | `sentiment` → -1 … +1 |
+| 预测评分趋势 | `ScoreTrendChart.vue` | `hitResult` → 0–100 分 + 3 日均值 |
+| 板块评级变动热力图 | `RankingHeatmapChart.vue` | 每日 `ranking` 五档展开 |
+
+聚合函数在 `dataLoader.js`：`sentimentTrend()` / `scoreTrend()` / `rankingHeatmap()`。
+
+`ChartCard.vue` 统一处理四种状态：加载中、就绪、数据不足（统一空态）、图表库加载失败（警示空态，数据本身不受影响）。
 
 ### ranking 子结构
 

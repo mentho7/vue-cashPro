@@ -687,6 +687,34 @@ body::after {
 }
 
 /* ── 环形图 ──────────────────────────── */
+.echarts-host {
+  width: 100%;
+  min-width: 0;
+}
+
+.chart-echarts .empty-state {
+  margin: 0;
+}
+
+.echarts-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.echarts-loading {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--card-border);
+  border-top-color: var(--blue-light);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
 .donut-chart-wrap {
   display: flex;
   align-items: center;

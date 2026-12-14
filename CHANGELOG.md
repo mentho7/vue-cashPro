@@ -2,6 +2,43 @@
 
 本项目遵循语义化版本：`MAJOR.MINOR.PATCH`。
 
+## v2.7.0 — 2026-12-14
+
+### 新增
+
+- **ECharts 按需引入**：只注册 `LineChart` / `BarChart` / `HeatmapChart` 与必要的 Grid / Tooltip / Legend / VisualMap / MarkLine 组件，用 Canvas 渲染。
+- **散户情绪趋势线**（`SentimentTrendChart.vue`）：`sentiment` 映射到 -1 … +1，纵轴直接用文字标签（狂热 / 乐观 / 中性 / 谨慎 / 悲观），带面积渐变与 0 值基准线。
+- **板块评级变动热力图**（`RankingHeatmapChart.vue`）：把每天五档 `ranking` 展开成 `[日期, 板块, 档位]`，纵轴按最高档位排序，用 `piecewise` 离散分档而非连续色阶——档位是分类数据，连续渐变会暗示不存在的中间档。
+- **预测评分趋势**（`ScoreTrendChart.vue`）：`hitResult` 折算成 0–100 分（准确命中 100 / 小幅偏差 60 / 明显偏差 20），柱状图 + 3 期滚动均值折线。
+- **`ChartCard.vue`**：统一四态容器（loading / ready / empty / error），用 `ResizeObserver` 跟随容器重绘，卸载时 `dispose()`。
+
+### 优化
+
+- **ECharts 不进首屏包**：样式常量拆到 `chartTheme.js`（纯数据，可同步引入），`echartsSetup.js`（库本体）由 `ChartCard` 动态 import。首屏 JS **116.29 kB**，ECharts 独立 chunk 610.13 kB 按需加载。
+- **`verticalGradient()`**：用纯 CSS 色标对象替代 `new echarts.graphic.LinearGradient()`，避免为一个渐变引入整个库。
+- **数据不足时不下载图表库**：`hasData` 为 false 时根本不触发 `import()`。
+
+### 修复
+
+- **`buildHistory()` 遗漏 `ranking`**：历史行没有带上 `morning.ranking`，导致热力图永远为空。已补上，旧数据无该字段时为 `null`，热力图整列跳过。
+
+### 新增聚合函数
+
+`src/utils/dataLoader.js`：
+
+- `sentimentTrend(history)` — 情绪趋势点（旧 → 新）
+- `rankingHeatmap(history)` — `{ dates, sectors, cells }`
+- `scoreTrend(history)` — 评分点 + 3 期滚动均值
+
+### 验证
+
+- `npm run build` 通过（Vite 8.2.0，CSS 32.09 kB）。
+- 无头 Chrome + CDP：历史仅 1 天时三个图表显示空态且 `echartsSetup` chunk 请求数为 0（懒加载生效）；注入 8 天测试数据后三个图表全部渲染出 canvas（情绪 460×260、评分 460×260、热力图 998×216），副标题正确；1440px 无横向溢出。测试数据验证完已删除。
+
+### 数据契约
+
+不变（`ranking` 早在 v2.1.0 就是 morning 的可选字段，本版只是把它带进历史行）。
+
 ## v2.6.0 — 2026-12-14
 
 ### 优化

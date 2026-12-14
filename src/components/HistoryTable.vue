@@ -102,6 +102,14 @@
       <button class="data-notice-retry" type="button" @click="$emit('retry-history')">重新加载历史</button>
     </div>
 
+    <!-- 图表可视化（v2.7.0）：基于已拉取的历史 JSON 聚合，无需后端 -->
+    <div v-if="history.length" class="charts-row">
+      <SentimentTrendChart :history="history" />
+      <ScoreTrendChart :history="history" />
+    </div>
+
+    <RankingHeatmapChart v-if="history.length" :history="history" />
+
     <!-- Table -->
     <div v-if="history.length" class="table-shell">
       <div class="table-head">
@@ -166,6 +174,9 @@
 import {computed, ref} from 'vue'
 import {hitResultClass, hitResultLabel, sentimentLabel, sentimentTextClass} from '../utils/dataLoader.js'
 import EmptyState from './EmptyState.vue'
+import SentimentTrendChart from './SentimentTrendChart.vue'
+import ScoreTrendChart from './ScoreTrendChart.vue'
+import RankingHeatmapChart from './RankingHeatmapChart.vue'
 
 const props = defineProps({
   /* 今日数据可能尚未到达（历史链独立加载），此处允许为 null */

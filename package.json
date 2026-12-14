@@ -1,6 +1,6 @@
 {
   "name": "cashpro",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "CashPro - AI 大盘预测数据看板（静态渲染）",
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "gen-manifest": "node scripts/gen-manifest.js"
   },
   "dependencies": {
+    "echarts": "^6.1.0",
     "vue": "^3.4.0"
   },
   "devDependencies": {
