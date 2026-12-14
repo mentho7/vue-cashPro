@@ -149,7 +149,7 @@ const props = defineProps({
 
 const emit = defineEmits(['open-doc'])
 
-/* ── 行点击：打开当日完整盘前计划 ───────────── */
+/* ── 行点击：展示该行日期当天的盘前计划（fullReport 在加载历史时已随行带入）── */
 function openDoc(row) {
   if (!row || !row.fullReport) return
   emit('open-doc', { rawMarkdown: row.fullReport, date: row.date })

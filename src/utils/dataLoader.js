@@ -4,7 +4,7 @@
  * 从服务器 /data/morning/ 和 /data/evening/ 子目录动态拉取按日期命名的 JSON 文件。
  *
  * 文件命名:
- *   /data/morning/YYYY-MM-DD-morning.json  — 早盘预测 (date, summary, sentiment, bullishDirections, bearishDirections, fullReport)
+ *   /data/morning/YYYY-MM-DD-morning.json  — 早盘预测 (date, summary, sentiment, bullishDirections, bearishDirections, ranking, fullReport)
  *   /data/evening/YYYY-MM-DD-evening.json  — 晚盘复盘 (date, hitResult, afterHoursSummary, marketEvents[])
  *
  * marketEvents 结构 (v4 结构化):
@@ -12,7 +12,7 @@
  *
  * 返回结构:
  * {
- *   latest: { date, summary, sentiment, bullishDirections, bearishDirections, hitResult, afterHoursSummary, fullReport },
+ *   latest: { date, summary, sentiment, bullishDirections, bearishDirections, ranking, hitResult, afterHoursSummary, fullReport },
  *   history: [ 同上, ... ],
  *   events: [ { date, title, tag }, ... ]
  * }
@@ -65,11 +65,12 @@ export async function loadData() {
 
     const latest = buildLatest(morning || {}, evening || {})
 
-    // 2. 并行扫描过去 30 天，构建历史数据
-    const history = await buildHistory(today)
+    // 2. 并行扫描过去 30 天
+    const days = await scanRecentDays(today)
 
-    // 3. 从 evening 解析 marketEvents → 时间线格式
-    const events = buildEvents(evening || {}, today)
+    // 3. 历史表格 + 事件时间线（事件回退到最近一份带事件的 evening）
+    const history = buildHistory(days)
+    const events = buildEvents(evening, days)
 
     cachedData = { latest, history, events }
 
@@ -99,20 +100,21 @@ function buildLatest(morning, evening) {
     sentiment:         morning.sentiment || '中性',
     bullishDirections: morning.bullishDirections || [],
     bearishDirections: morning.bearishDirections || [],
+    ranking:           morning.ranking || null,
     hitResult:         evening.hitResult || '',
     afterHoursSummary: evening.afterHoursSummary || '',
     fullReport:        morning.fullReport || '',
   }
 }
 
-/* ─── 历史数据扫描（过去 30 天并行 fetch）────── */
+/* ─── 近 N 天扫描（新 → 旧，并行 fetch）────── */
 
-async function buildHistory(todayDate) {
-  const now = new Date()
+async function scanRecentDays(todayDate, days = 30) {
+  const base = new Date(`${todayDate}T00:00:00`)
   const tasks = []
 
-  for (let i = 1; i <= 30; i++) {
-    const d = new Date(now)
+  for (let i = 1; i <= days; i++) {
+    const d = new Date(base)
     d.setDate(d.getDate() - i)
     const date = fmtDate(d)
 
@@ -124,35 +126,67 @@ async function buildHistory(todayDate) {
     )
   }
 
-  const results = await Promise.all(tasks)
+  return Promise.all(tasks)
+}
 
-  return results
-    .filter(r => r.morning && r.evening)
-    .map(r => ({
-      date:              r.date,
-      summary:           r.morning.summary || '',
-      sentiment:         r.morning.sentiment || '中性',
-      bullishDirections: r.morning.bullishDirections || [],
-      bearishDirections: r.morning.bearishDirections || [],
-      hitResult:         r.evening.hitResult || '',
-      afterHoursSummary: r.evening.afterHoursSummary || '',
+/* ─── 历史表格行（必须带 fullReport，否则行点击无内容可展示）── */
+
+function buildHistory(days) {
+  return days
+    .filter(d => d.morning && d.evening)
+    .map(d => ({
+      date:              d.date,
+      summary:           d.morning.summary || '',
+      sentiment:         d.morning.sentiment || '中性',
+      bullishDirections: d.morning.bullishDirections || [],
+      bearishDirections: d.morning.bearishDirections || [],
+      hitResult:         d.evening.hitResult || '',
+      afterHoursSummary: d.evening.afterHoursSummary || '',
+      fullReport:        d.morning.fullReport || '',
     }))
 }
 
-/* ─── marketEvents → 时间线格式 ─────────────── */
-/*  v4: 事件从字符串升级为结构化对象 { direction, sector, event }
-    时间线 tag 格式: "利空 · 出口" / "利好 · 医药" / "中性 · 宏观"  */
+/* ─── 事件 → 时间线格式 ─────────────── */
+/*  v5: 事件为 { date, title, tag }，date 是事件自身日期（通常是未来日期），
+    必须优先使用，不能用文件日期覆盖，否则 5 条事件会压成同一天。
+    兼容 v4 结构化 { direction, sector, event } 与更早的纯字符串。
+    今日 evening 还没生成（盘前时段）时，回退到最近一份带事件的 evening。  */
 
-function buildEvents(evening, date) {
-  const raw = evening.marketEvents || []
+/** 事件数组：兼容 events / marketEvents 两种字段名 */
+function eventsOf(evening) {
+  if (!evening) return []
+  const raw = evening.events || evening.marketEvents
+  return Array.isArray(raw) ? raw : []
+}
 
-  return raw.map(item => {
-    // 兼容旧格式: 如果是字符串，用关键词解析
+/** 今日 evening 无事件时，取近 N 天里最新一份有事件的 evening */
+function latestEveningWithEvents(days) {
+  const hit = days.find(d => eventsOf(d.evening).length)
+  return hit ? hit.evening : null
+}
+
+function buildEvents(evening, days = []) {
+  const source = eventsOf(evening).length ? evening : latestEveningWithEvents(days)
+  if (!source) return []
+
+  const fallbackDate = source.date || ''
+
+  return eventsOf(source).map(item => {
+    // 旧格式: 字符串，用关键词解析
     if (typeof item === 'string') {
-      return parseLegacyEvent(item, evening.date || date)
+      return parseLegacyEvent(item, fallbackDate)
     }
 
-    // 新格式: { direction, sector, event }
+    // v5 格式: { date, title, tag } 原样沿用
+    if (item.title || item.tag) {
+      return {
+        date:  item.date || fallbackDate,
+        title: item.title || '',
+        tag:   item.tag || '市场事件',
+      }
+    }
+
+    // v4 格式: { direction, sector, event }
     const direction = item.direction || ''
     const sector    = item.sector    || ''
     const event     = item.event     || ''
@@ -161,7 +195,7 @@ function buildEvents(evening, date) {
     const tag = [direction, sector].filter(Boolean).join(' · ') || '市场事件'
 
     return {
-      date:  evening.date || date,
+      date:  item.date || fallbackDate,
       title: event,
       tag,
     }
@@ -207,6 +241,34 @@ export function sentimentIcon(s) {
 export function sentimentTextClass(s) {
   const m = { '乐观': 'bullish-text', '悲观': 'bearish-text', '中性': 'neutral-text', '谨慎': 'neutral-text' }
   return m[s] || ''
+}
+
+/* ─── 板块研究评级（ranking）────────────────── */
+/*  v6: morning 新增 ranking 对象 { s, a, b, c, d }，每档为板块名称数组。
+    评级表始终展示五档：旧文件没有该字段、或该字段格式非法时，
+    各档板块为空数组，由调用方渲染成空档位。 */
+
+/** 五档定义：展示顺序固定 夯 > 顶级 > 人上人 > npc > 拉完了 */
+export const RANKING_TIERS = [
+  { key: 's', label: '夯' },
+  { key: 'a', label: '顶级' },
+  { key: 'b', label: '人上人' },
+  { key: 'c', label: 'npc' },
+  { key: 'd', label: '拉完了' },
+]
+
+/** 板块名称数组：剔除空串与非字符串，保留原有顺序 */
+function sectorNames(val) {
+  if (!Array.isArray(val)) return []
+  return val
+    .filter(name => typeof name === 'string' && name.trim())
+    .map(name => name.trim())
+}
+
+/** ranking → 按档位展开的渲染数据；缺字段或格式非法时五档均为空 */
+export function rankingRows(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  return RANKING_TIERS.map(tier => ({ ...tier, sectors: sectorNames(src[tier.key]) }))
 }
 
 /* ─── 命中结果 ──────────────────────────────── */
