@@ -46,17 +46,26 @@
 
 ### 生成脚本
 
-`scripts/gen-manifest.js` 扫描数据目录并原子写入（先写 `.tmp` 再 `rename`，避免前端读到半个文件）：
+提供两份等价实现，输出格式完全一致：
+
+- **`scripts/gen-manifest.js`** — Node 版，本地构建时用；
+- **`scripts/gen-manifest.sh`** — POSIX shell 版，供**服务器上没有 Node** 时由定时任务直接调用。
+
+两者都先写 `.tmp` 再 `mv` / `rename` 原子替换，避免前端读到半个文件。
 
 ```bash
-# 默认扫描 public/data
+# 本地：默认扫描 public/data
 node scripts/gen-manifest.js
+npm run gen-manifest
 
-# 指定数据根目录（服务器上的真实数据目录）
-node scripts/gen-manifest.js /var/www/cashpro/data
+# 服务器：默认扫描 /var/www/cashpro/data
+sh scripts/gen-manifest.sh
+sh scripts/gen-manifest.sh /var/www/cashpro/data
 ```
 
-外部定时任务在**写入或删除** morning / evening JSON 之后调用一次即可。`package.json` 增加了 `npm run gen-manifest` 别名。
+服务器实际数据目录的文件命名不完全规整（存在 `2026-12-14-morning-v2.json`、`2026-12-14-morning.md`、`2026-12-14-morning-events.json` 等旁支文件），shell 版通过严格校验 `YYYY-MM-DD` 前缀把它们排除在索引之外，只收录 `YYYY-MM-DD-morning.json` / `YYYY-MM-DD-evening.json`。
+
+外部定时任务在**写入或删除** morning / evening JSON 之后调用一次即可。
 
 ## 前端改动
 
@@ -92,3 +101,5 @@ manifest 是**纯优化**，任何异常都不能让历史区块挂掉：
 | manifest 结构非法 | 63（1 + 62 探测） | 回退成功，历史表 1 行 |
 
 索引命中时，62 个探测请求降为 5 个真实请求，且不再产生任何 404。
+
+线上 `https://minthol.cn` 实测（v2.3.0 部署后）：数据请求 6 个（1 manifest + 3 morning + 2 evening），历史表 1 行、评级 5 档、无空态。仅剩 1 个 404 来自今日链对「今日 evening」的请求——该文件确实尚未生成，属预期。

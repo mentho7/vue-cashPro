@@ -120,14 +120,18 @@ npm run build-data
 前端据此只请求索引中存在的文件，历史链从 62 个探测请求降为 `1 + 2N`（N 为索引内日期数），且不再产生 404。生成方式：
 
 ```bash
-# 扫描 public/data（默认）
+# 本地（Node）：扫描 public/data（默认）
 npm run gen-manifest
 
-# 指定数据根目录
+# 本地：指定数据根目录
 node scripts/gen-manifest.js /var/www/cashpro/data
+
+# 服务器（无 Node 时）：POSIX shell 版，默认扫描 /var/www/cashpro/data
+sh scripts/gen-manifest.sh
+sh scripts/gen-manifest.sh /var/www/cashpro/data
 ```
 
-外部定时任务在写入或删除 morning / evening JSON 后调用一次即可。**不提供该文件时前端自动回退到 30 天盲扫**，行为与 v2.2.0 一致；manifest 结构非法、非 JSON 或索引内文件实际缺失也都不会让页面失败。
+两份脚本输出格式完全一致，都采用「先写 `.tmp` 再原子替换」。外部定时任务在写入或删除 morning / evening JSON 后调用一次即可。**不提供该文件时前端自动回退到 30 天盲扫**，行为与 v2.2.0 一致；manifest 结构非法、非 JSON 或索引内文件实际缺失也都不会让页面失败。
 
 ### 加载状态
 
