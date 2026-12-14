@@ -2,6 +2,40 @@
 
 本项目遵循语义化版本：`MAJOR.MINOR.PATCH`。
 
+## v2.3.0 — 2026-12-14
+
+### 新增
+
+- **manifest 索引（`/data/manifest.json`）**：数据侧额外产出一个索引文件，列出实际存在的日期及该日有哪些文件（`morning` / `evening`）。前端据此只请求索引中存在的 JSON，历史链从 **62 个探测请求降为 1 + 2N**（N = 索引内日期数，实测 3 个日期时为 6 个请求），且不再产生任何 404。
+- **`scripts/gen-manifest.js`**：扫描数据目录生成 manifest，先写 `.tmp` 再 `rename` 原子替换，避免前端读到半个文件。外部定时任务在写入/删除 JSON 后调用一次即可；`npm run gen-manifest` 为别名，可传数据根目录参数（如 `/var/www/cashpro/data`）。
+- **`loadManifest()`**：读取并校验 manifest 结构，日期键格式非法或该日两种文件都不存在的条目会被忽略。
+- **`fetchFromManifest()`**：只请求索引里标记存在的文件，返回结构与原 30 天盲扫一致，`buildHistory()` / `buildEvents()` 无需改动。
+
+### 变更
+
+- **`fetchHistory()` 改为索引优先**：有索引走索引，无索引回退 30 天盲扫；日志输出 `source: 'manifest' | 'scan'` 便于排障。
+- **`resetHistory()` 一并清除 manifest 缓存**：数据更新后重试能重新读取索引。
+
+### 回退保证
+
+manifest 是纯优化，任何异常都不影响历史区块：
+
+| 情况 | 行为 |
+|---|---|
+| manifest 不存在（404） | 回退 30 天盲扫，与 v2.2.0 一致 |
+| manifest 非 JSON（静态托管 HTML 回退） | 同上 |
+| manifest 结构非法（缺 `dates`） | 同上 |
+| 索引内某文件实际 404 | 该日按无数据处理，不报错 |
+
+### 验证
+
+- `npm run build` 通过（Vite 8.2.0）。
+- 无头 Chrome + CDP 统计资源请求：有 manifest 时 6 个数据请求（1 + 5），无 404；manifest 404 与结构非法两种场景均正确回退到 63 个请求，历史表渲染不受影响。
+
+### 数据契约
+
+新增可选文件 `/data/manifest.json`（不影响 morning / evening 结构）。不提供该文件时前端行为与 v2.2.0 完全一致。
+
 ## v2.2.0 — 2026-12-14
 
 ### 新增

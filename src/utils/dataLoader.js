@@ -42,6 +42,61 @@ const DATA_BASE = import.meta.env.VITE_DATA_BASE || ''
 
 function morningURL(date) { return `${DATA_BASE}/data/morning/${date}-morning.json` }
 function eveningURL(date) { return `${DATA_BASE}/data/evening/${date}-evening.json` }
+function manifestURL() { return `${DATA_BASE}/data/manifest.json` }
+
+/* ─── manifest 索引（v2.3.0）────────────────── */
+/*
+ * 外部定时任务写完 JSON 后调用 scripts/gen-manifest.js 生成 manifest.json，
+ * 列出「实际存在的日期 + 该日有哪些文件」。前端据此只请求索引中存在的文件：
+ *   无索引（旧数据目录）→ 回退到 30 天盲扫，行为与 v2.2.0 一致
+ *   有索引            → 1 个 manifest 请求 + 2N 个真实请求（N = 索引内日期数）
+ */
+
+let manifestCache = null
+let manifestPromise = null
+
+/** 读取并校验 manifest；不可用（404 / 格式非法）时返回 null，由调用方回退盲扫 */
+export function loadManifest() {
+  if (manifestCache) return Promise.resolve(manifestCache)
+  if (!manifestPromise) {
+    manifestPromise = fetchOptional(manifestURL())
+      .then(raw => {
+        const parsed = parseManifest(raw)
+        manifestCache = parsed
+        return parsed
+      })
+      .catch(err => {
+        // manifest 是优化项，读取失败不应让整个页面失败——按"没有索引"处理
+        console.warn('[CashPro] manifest 读取失败，回退到 30 天盲扫:', err.message)
+        manifestCache = null
+        return null
+      })
+      .finally(() => { manifestPromise = null })
+  }
+  return manifestPromise
+}
+
+/** 校验并规整 manifest 结构；结构不合法返回 null */
+function parseManifest(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const dates = raw.dates
+  if (!dates || typeof dates !== 'object') return null
+
+  const clean = {}
+  let count = 0
+  for (const [date, flags] of Object.entries(dates)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
+    const f = flags && typeof flags === 'object' ? flags : {}
+    const morning = f.morning === true
+    const evening = f.evening === true
+    if (!morning && !evening) continue
+    clean[date] = {morning, evening}
+    count++
+  }
+
+  if (!count) return null
+  return {version: raw.version || 1, generatedAt: raw.generatedAt || '', dates: clean}
+}
 
 /* ─── 缓存（两条链各自缓存 Promise，避免重复请求）───── */
 
@@ -141,29 +196,40 @@ async function fetchHistory() {
   const today = todayStr()
   // 事件回退需要今日 evening；今日链失败时按"没有今日 evening"处理
   const evening = await loadToday().then(r => r.evening).catch(() => null)
-  const days = await scanRecentDays(today)
+
+  // 优先用 manifest 索引精确拉取；索引缺失或不可用时回退 30 天盲扫
+  const manifest = await loadManifest()
+  const days = manifest
+    ? await fetchFromManifest(manifest, today)
+    : await scanRecentDays(today)
 
   const history = buildHistory(days)
   const events = buildEvents(evening, days)
 
   console.log('[CashPro] 历史数据加载完成:', {
+    source: manifest ? 'manifest' : 'scan',
     historyCount: history.length,
     eventsCount: events.length,
   })
 
-  return { history, events }
+  return { history, events, source: manifest ? 'manifest' : 'scan' }
 }
 
 export function clearCache() {
   todayPromise = null
   historyPromise = null
+  manifestCache = null
 }
 
 /** 只重置今日链（今日加载失败后重试，不影响已成功的历史区块） */
 export function resetToday() { todayPromise = null }
 
 /** 只重置历史链（历史加载失败后重试，不影响已成功的今日区块） */
-export function resetHistory() { historyPromise = null }
+export function resetHistory() {
+  historyPromise = null
+  // 索引可能因数据更新而失效，重试时一并重新读取
+  manifestCache = null
+}
 
 /* ─── 合并 latest ──────────────────────────── */
 
@@ -208,6 +274,42 @@ async function scanRecentDays(todayDate, days = 30) {
   // 30 天全部请求失败（断网 / 服务不可用）才算整体失败；
   // 全部 404 说明确实还没有历史数据，交给上层渲染空态。
   if (results.every(r => r.failed)) throw new Error('历史数据加载失败')
+
+  return results
+}
+
+/* ─── 按 manifest 索引精确拉取（v2.3.0）──────── */
+/*
+ * 只请求索引里标记为存在的文件，返回结构与 scanRecentDays() 一致，
+ * 上层 buildHistory() / buildEvents() 无需改动。
+ * excludeDate：今日（已由今日链单独拉过），不再重复请求。
+ */
+
+async function fetchFromManifest(manifest, todayDate, maxDays = 30) {
+  const base = new Date(`${todayDate}T00:00:00`)
+  const oldest = new Date(base)
+  oldest.setDate(oldest.getDate() - maxDays)
+  const oldestStr = fmtDate(oldest)
+
+  const dates = Object.keys(manifest.dates)
+    .filter(date => date !== todayDate && date < todayDate && date >= oldestStr)
+    .sort()
+    .reverse()
+
+  const tasks = dates.map(date => {
+    const flags = manifest.dates[date]
+    return Promise.all([
+      flags.morning ? fetchOptional(morningURL(date)) : Promise.resolve(null),
+      flags.evening ? fetchOptional(eveningURL(date)) : Promise.resolve(null),
+    ])
+      .then(([m, e]) => ({ date, morning: m, evening: e, failed: false }))
+      .catch(() => ({ date, morning: null, evening: null, failed: true }))
+  })
+
+  const results = await Promise.all(tasks)
+  if (results.length && results.every(r => r.failed)) {
+    throw new Error('历史数据加载失败')
+  }
 
   return results
 }

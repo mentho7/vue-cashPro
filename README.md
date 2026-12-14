@@ -102,6 +102,33 @@ npm run build-data
 
 `DATA_BASE` 取自构建期环境变量 `VITE_DATA_BASE`，为空则使用同源相对路径。
 
+### manifest 索引
+
+数据目录可额外提供一个 `/data/manifest.json`，列出实际存在的日期：
+
+```json
+{
+  "version": 1,
+  "generatedAt": "2026-12-14T14:42:13+08:00",
+  "dates": {
+    "2026-12-14": { "morning": true, "evening": false },
+    "2026-12-10": { "morning": true, "evening": true }
+  }
+}
+```
+
+前端据此只请求索引中存在的文件，历史链从 62 个探测请求降为 `1 + 2N`（N 为索引内日期数），且不再产生 404。生成方式：
+
+```bash
+# 扫描 public/data（默认）
+npm run gen-manifest
+
+# 指定数据根目录
+node scripts/gen-manifest.js /var/www/cashpro/data
+```
+
+外部定时任务在写入或删除 morning / evening JSON 后调用一次即可。**不提供该文件时前端自动回退到 30 天盲扫**，行为与 v2.2.0 一致；manifest 结构非法、非 JSON 或索引内文件实际缺失也都不会让页面失败。
+
 ### 加载状态
 
 每个区块有四个状态，由 `SectionBoundary.vue` 统一切换：
