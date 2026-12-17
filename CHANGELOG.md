@@ -2,6 +2,27 @@
 
 本项目遵循语义化版本：`MAJOR.MINOR.PATCH`。
 
+## v3.1.0 — 2026-12-17
+
+### 新增
+
+- **全板块预判矩阵（`SectorForecastTable.vue`）**：在「板块研究评级」与「市场复盘与命中验证」之间新增独立区块，覆盖板块清单全部 89 个板块，列依次为板块名称、昨日涨跌幅、今日预判、预判依据、尾盘结果、命中判定。
+- **板块名称列冻结**：名称列（含表头同名单元格）`position: sticky; left: 0` 并配不透明底色，横向滚动时始终贴边可见。
+- **统计条**：覆盖板块 / 已出预判 / 已结算 / 命中数与命中率，命中率分母只算已结算板块。
+- **数据层 `sectorMatrix()` / `sectorMatrixStats()`**：按板块名合并 `morning.sectorForecast` 与 `evening.sectorResults`，行顺序固定为清单顺序，缺字段留空由组件渲染 `—`。
+- **命中判定可推算**：数据侧未给 `hit` 时按「看涨→涨、看跌→跌、震荡→|涨跌幅|≤1%」推出，并在该格标注「推算」，不把推算值伪装成数据侧结论。
+- **板块清单数据源**：`src/data/sectors.json`，由 `板块清单.txt` 生成，含板块名与行业代码。
+- **标题日期取服务器时间**：新增 `loadServerDate()`，用 `HEAD /data/manifest.json` 读响应头 `Date`，按 `Asia/Shanghai` 转成 `YYYY-MM-DD`；`latest.date` 与各区块标题都用它，不再依赖客户端时钟，也不再回退到文件内 `date` 字段。客户端时钟或时区不准时标题仍与当日数据文件对齐。
+
+### 数据契约
+
+`morning` 新增可选 `sectorForecast[]`，`evening` 新增可选 `sectorResults[]`，详见 `DATA_SPEC.md`。两者均缺省时矩阵照常渲染 89 行，各格显示 `—`，旧数据无需回填。
+
+### 验证
+
+- `npm run build` 通过（Vite 8.2.0，CSS 39.93 kB / 首屏 JS 135.48 kB）。
+- 无头 Chrome + CDP 实测（1440px / 390px 两档）：区块在页面中位于 `ranking` 与 `review` 之间，渲染 89 行且首末行为「电机」「综合」；名称列 `position: sticky`，横向滚动 260px 后仍贴边（`pinned: true`）；移动端 `scrollWidth 798 > clientWidth 340`，横向滚动可用；无 console 报错。
+
 ## v3.0.0 — 2026-12-14
 
 ### 变更

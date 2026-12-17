@@ -16,6 +16,8 @@ public/data/data.json
 # 本地工具与会话产物
 .dsh-meow/
 pastes/
+.acl-recovery/
+.tmp-probe.txt
 
 # 本地分析笔记（含线上主机细节，不入库）
 PROJECT_NOTES.md
