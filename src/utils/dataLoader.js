@@ -24,6 +24,8 @@
  * }
  */
 
+import SECTOR_UNIVERSE from '../data/sectors.json'
+
 /* ─── 日期工具 ──────────────────────────── */
 
 function pad(n) { return String(n).padStart(2, '0') }
@@ -35,6 +37,42 @@ function fmtDate(d) {
 
 /** 今天 'YYYY-MM-DD' */
 function todayStr() { return fmtDate(new Date()) }
+
+/* ─── 服务器日期 ──────────────────────────── */
+/*
+ * 标题里的日期必须与数据文件对齐，而客户端时钟可能不准（时区错、手动改表）。
+ * 纯静态站没有时间接口，改读任意同源响应的 Date 头——它由服务器在响应时写入。
+ * 读不到时（跨域未暴露该头、离线）回退本地日期，标题不会因此留空。
+ */
+
+const DISPLAY_TZ = 'Asia/Shanghai'
+
+/** 毫秒时间戳 → 北京时间 'YYYY-MM-DD' */
+function fmtServerDate(ms) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: DISPLAY_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date(ms))
+  const part = type => parts.find(p => p.type === type)?.value || ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+let serverDatePromise = null
+
+/**
+ * 服务器当前日期 'YYYY-MM-DD'（北京时间）。
+ * 用 HEAD 请求 manifest 只为拿响应头，不下载正文；结果缓存，失败回退本地日期。
+ */
+export function loadServerDate() {
+  if (!serverDatePromise) {
+    serverDatePromise = fetch(manifestURL(), {method: 'HEAD', cache: 'no-store'})
+      .then(resp => {
+        const ms = Date.parse(resp.headers.get('date') || '')
+        return Number.isFinite(ms) ? fmtServerDate(ms) : todayStr()
+      })
+      .catch(() => todayStr())
+  }
+  return serverDatePromise
+}
 
 /* ─── URL 构建 ──────────────────────────── */
 
@@ -225,7 +263,7 @@ export function loadToday() {
 }
 
 async function fetchToday() {
-  const today = todayStr()
+  const today = await loadServerDate()
   const [morning, evening] = await Promise.all([
     fetchOptional(morningURL(today)),
     fetchOptional(eveningURL(today)),
@@ -238,7 +276,7 @@ async function fetchToday() {
     throw err
   }
 
-  const latest = buildLatest(morning || {}, evening || {})
+  const latest = buildLatest(morning || {}, evening || {}, today)
 
   console.log('[CashPro] 今日数据加载完成:', {
     date: latest.date,
@@ -262,7 +300,7 @@ export function loadHistory() {
 }
 
 async function fetchHistory() {
-  const today = todayStr()
+  const today = await loadServerDate()
   // 事件回退需要今日 evening；今日链失败时按"没有今日 evening"处理
   const evening = await loadToday().then(r => r.evening).catch(() => null)
 
@@ -312,20 +350,42 @@ export function resetHistory() {
 
 /* ─── 合并 latest ──────────────────────────── */
 
-function buildLatest(morning, evening) {
+/**
+ * 合并当日 morning + evening。
+ * date 用服务器日期而不是文件内 date 字段：文件按服务器日期命名并请求，
+ * 两者不一致时以请求日期为准，标题才不会与「当日」错位。
+ */
+function asRecord(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : null
+}
+
+function buildLatest(morning, evening, date) {
   return {
-    date:              morning.date || evening.date || '',
+    date:              date || morning.date || evening.date || '',
     summary:           morning.summary || '',
     sentiment:         morning.sentiment || '中性',
     bullishDirections: morning.bullishDirections || [],
     bearishDirections: morning.bearishDirections || [],
     ranking:           morning.ranking || null,
+    // v3.1.0 全板块预判矩阵：盘前给预判，盘后给尾盘结果，按板块名合并
+    sectorForecast:    Array.isArray(morning.sectorForecast) ? morning.sectorForecast : [],
+    sectorResults:     Array.isArray(evening.sectorResults) ? evening.sectorResults : [],
     hitResult:         evening.hitResult || '',
     // v2.9.0 复盘量化评分（可选字段，缺失时前端按命中结果折算）
     score:             Number.isFinite(evening.score) ? evening.score : null,
     scoreDetail:       evening.scoreDetail && typeof evening.scoreDetail === 'object'
       ? evening.scoreDetail
       : null,
+    morningMeta: asRecord(morning.meta),
+    eveningMeta: asRecord(evening.meta),
+    sentimentDetail: asRecord(morning.sentimentDetail),
+    rankingDetails: Array.isArray(morning.rankingDetails) ? morning.rankingDetails.filter(asRecord) : [],
+    morningReference: asRecord(evening.morningReference),
+    marketOverview: asRecord(evening.marketOverview),
+    hitStatistics: asRecord(evening.hitStatistics),
+    marketReview: typeof evening.marketReview === 'string' ? evening.marketReview : '',
+    predictionReview: typeof evening.predictionReview === 'string' ? evening.predictionReview : '',
+    fullReview: typeof evening.fullReview === 'string' ? evening.fullReview : '',
     afterHoursSummary: evening.afterHoursSummary || '',
     fullReport:        morning.fullReport || '',
   }
@@ -403,24 +463,7 @@ async function fetchFromManifest(manifest, todayDate, maxDays = 30) {
 function buildHistory(days) {
   return days
     .filter(d => d.morning && d.evening)
-    .map(d => ({
-      date:              d.date,
-      summary:           d.morning.summary || '',
-      sentiment:         d.morning.sentiment || '中性',
-      bullishDirections: d.morning.bullishDirections || [],
-      bearishDirections: d.morning.bearishDirections || [],
-      // ranking 用于 v2.7.0 的板块评级变动热力图；
-      // 旧数据没有该字段时为 null，热力图会把这类日期整列跳过
-      ranking:           d.morning.ranking || null,
-      hitResult:         d.evening.hitResult || '',
-      // v2.9.0：评分随历史行带入，评分趋势图与统计用
-      score:             Number.isFinite(d.evening.score) ? d.evening.score : null,
-      scoreDetail:       d.evening.scoreDetail && typeof d.evening.scoreDetail === 'object'
-        ? d.evening.scoreDetail
-        : null,
-      afterHoursSummary: d.evening.afterHoursSummary || '',
-      fullReport:        d.morning.fullReport || '',
-    }))
+    .map(d => buildLatest(d.morning, d.evening, d.date))
 }
 
 /* ─── 事件 → 时间线格式 ─────────────── */
@@ -548,6 +591,121 @@ export function rankingRows(raw) {
   return RANKING_TIERS.map(tier => ({ ...tier, sectors: sectorNames(src[tier.key]) }))
 }
 
+/* ═══════════════════════════════════════════════
+   全板块预判矩阵（v3.1.0）
+
+   覆盖范围固定为板块清单里的 89 个板块，顺序即清单顺序（不随数据变动重排）。
+   数据侧按板块名提供两组可选数组：
+     morning.sectorForecast[] = { sector, prevChange, forecast, reason }
+     evening.sectorResults[]  = { sector, closeChange, hit }
+   任一字段缺失时该格渲染「—」，绝不猜值；命中与否优先用数据侧结论，
+   缺失时才由「预测方向 vs 尾盘涨跌」推出，并在 UI 上标明是推算值。
+   ═══════════════════════════════════════════════ */
+
+/** 预测方向归一化：数据侧可能给中文、也可能给英文枚举 */
+const FORECAST_DIRECTIONS = {
+  '看涨': '看涨', '涨': '看涨', '看多': '看涨', '多': '看涨', 'up': '看涨', 'bull': '看涨',
+  '看跌': '看跌', '跌': '看跌', '看空': '看跌', '空': '看跌', 'down': '看跌', 'bear': '看跌',
+  '震荡': '震荡', '平': '震荡', '中性': '震荡', 'flat': '震荡', 'neutral': '震荡',
+  '弃权': '弃权', '不评级': '弃权', 'abstain': '弃权',
+}
+
+export function normalizeForecast(raw) {
+  const v = String(raw || '').trim()
+  if (!v) return ''
+  return FORECAST_DIRECTIONS[v] || FORECAST_DIRECTIONS[v.toLowerCase()] || v
+}
+
+/** 百分比数值归一化：接受 1.23 / "1.23" / "1.23%" / "-0.5"，非法值返回 null */
+function pctValue(raw) {
+  if (Number.isFinite(raw)) return raw
+  const text = String(raw == null ? '' : raw).trim().replace(/%$/, '')
+  if (!text) return null
+  const n = Number(text)
+  return Number.isFinite(n) ? n : null
+}
+
+/** 板块名索引：只保留清单内的板块，按名称去重（同名取首条） */
+function bySectorName(list) {
+  const map = new Map()
+  if (!Array.isArray(list)) return map
+  list.forEach(item => {
+    if (!item || typeof item !== 'object') return
+    const name = String(item.sector || item.name || '').trim()
+    if (!name || map.has(name)) return
+    map.set(name, item)
+  })
+  return map
+}
+
+/**
+ * 命中判定：显式 hit 优先（true/false 或 命中/未命中 文案），
+ * 否则按「看涨→涨、看跌→跌、震荡→|涨跌|≤1%」推算；无法判断返回 null。
+ */
+export function resolveHit(forecast, closeChange, explicit) {
+  if (typeof explicit === 'boolean') return { hit: explicit, derived: false }
+  const text = String(explicit == null ? '' : explicit).trim()
+  if (text) {
+    if (['命中', '是', '对', 'true', 'yes'].includes(text.toLowerCase())) return { hit: true, derived: false }
+    if (['未命中', '否', '错', 'false', 'no'].includes(text.toLowerCase())) return { hit: false, derived: false }
+  }
+
+  const dir = normalizeForecast(forecast)
+  if (!dir || dir === '弃权' || closeChange === null) return { hit: null, derived: false }
+
+  if (dir === '看涨') return { hit: closeChange > 0, derived: true }
+  if (dir === '看跌') return { hit: closeChange < 0, derived: true }
+  if (dir === '震荡') return { hit: Math.abs(closeChange) <= 1, derived: true }
+  return { hit: null, derived: false }
+}
+
+/**
+ * 预判矩阵行：始终返回清单里全部板块（顺序与清单一致）。
+ * 每个板块合并盘前预判与盘后结果，缺失字段留空由组件渲染占位。
+ */
+export function sectorMatrix(latest) {
+  const forecasts = bySectorName(latest && latest.sectorForecast)
+  const results = bySectorName(latest && latest.sectorResults)
+
+  return SECTOR_UNIVERSE.map(({ name, code }) => {
+    const f = forecasts.get(name) || {}
+    const r = results.get(name) || {}
+
+    const prevChange = pctValue(f.prevChange != null ? f.prevChange : f.change)
+    const closeChange = pctValue(r.closeChange != null ? r.closeChange : r.change)
+    const forecast = normalizeForecast(f.forecast || f.direction)
+    const { hit, derived } = resolveHit(forecast, closeChange, r.hit != null ? r.hit : f.hit)
+
+    return {
+      name,
+      code,
+      prevChange,
+      forecast,
+      reason: String(f.reason || '').trim(),
+      closeChange,
+      hit,
+      hitDerived: derived,
+      review: typeof r.review === 'string' ? r.review : '',
+      reasonType: typeof r.reasonType === 'string' ? r.reasonType : '',
+    }
+  })
+}
+
+/** 矩阵统计：已出预判数、已结算数、命中数与命中率 */
+export function sectorMatrixStats(rows = []) {
+  const predicted = rows.filter(row => row.forecast && row.forecast !== '弃权').length
+  const settled = rows.filter(row => row.hit !== null).length
+  const hits = rows.filter(row => row.hit === true).length
+
+  return {
+    total: rows.length,
+    predicted,
+    settled,
+    hits,
+    rate: settled ? Math.round((hits / settled) * 1000) / 10 : null,
+  }
+}
+
 /* ─── 命中结果 ──────────────────────────────── */
 
 export function hitResultLabel(r) {
@@ -571,7 +729,7 @@ export function hitResultColor(r) {
 export function hitResultDescription(r) {
   const hit = normalizeHitResult(r)
   const m = {
-    '准确命中': '方向完全正确，利好/利空板块走势与预期一致。',
+    '准确命中': '当日方向命中率达到准确命中档。',
     '小幅偏差': '大方向正确，但部分板块涨跌幅度或节奏存在偏差。',
     '明显偏差': '方向判断错误，板块涨跌与预期明显不符。',
   }
@@ -628,7 +786,7 @@ const HIT_SCORE = {
  */
 export function sentimentTrend(history = []) {
   return history
-    .filter(row => SENTIMENT_SCORE[row.sentiment] !== undefined)
+    .filter(row => row.sentimentDetail?.available !== false && SENTIMENT_SCORE[row.sentiment] !== undefined)
     .slice()
     .reverse()
     .map(row => ({

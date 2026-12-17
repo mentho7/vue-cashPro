@@ -36,7 +36,7 @@ defineProps({
   tag: { type: String, required: true },
   title: { type: String, default: '' },
   sub: { type: String, default: '' },
-  /** 骨架屏形态：prediction | ranking | review | history */
+  /** 骨架屏形态：prediction | ranking | sectors | review | history */
   variant: { type: String, default: 'prediction' },
   errorTitle: { type: String, default: '数据加载失败' },
   errorHint: { type: String, default: '请检查网络后重试，其余区块不受影响。' },

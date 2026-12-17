@@ -17,6 +17,7 @@ WorkBuddy 定时任务               scp 上传                  前端运行时
 - 文件名格式：`YYYY-MM-DD-morning.json` / `YYYY-MM-DD-evening.json`
 - 不做 history.json 聚合——前端自动扫描过去 30 天的 dated 文件来构建历史
 - 旧文件可直接 `rm /data/morning/2026-07-*-morning.json` 批量清理
+- 页面标题日期取服务器时间：前端 `HEAD /data/manifest.json` 读响应头 `Date`，按 `Asia/Shanghai` 转成 `YYYY-MM-DD`，用它拼接数据文件名并显示；客户端时钟不准不影响标题与请求日期
 
 ---
 
@@ -81,6 +82,7 @@ WorkBuddy 早盘定时任务生成，包含当日盘前分析的全部信息。
 | `bullishDirections` | string[] | ✅ | 利好板块名称，每项 2–6 字，建议 2–5 项 |
 | `bearishDirections` | string[] | ✅ | 利空板块名称，每项 2–6 字，建议 2–5 项 |
 | `ranking` | object | ⬜ | 板块研究评级，五档 `s`/`a`/`b`/`c`/`d`（对应 夯/顶级/人上人/npc/拉完了）；缺省时评级表照常展示，五档板块为空 |
+| `sectorForecast` | array | ⬜ | 全板块预判，见下方「sectorForecast 元素结构」；缺省时预判矩阵照常展示 89 行，各格显示 `—` |
 | `fullReport` | string | ✅ | 完整盘前计划 Markdown，不限长度 |
 
 ### ranking 子结构
@@ -96,6 +98,24 @@ WorkBuddy 早盘定时任务生成，包含当日盘前分析的全部信息。
 > 五键固定小写，每键均为字符串数组；某档无板块时填 `[]`（不填 `["无"]`、`null`，也不省略键）。
 > 前端按 `S > A > B > C > D` 自上而下渲染两列表格（左列档位、右列板块，无表头），
 > 与 `bullishDirections` / `bearishDirections` 相互独立。
+
+### sectorForecast 元素结构（v3.1.0 新增，可选）
+
+全板块预判矩阵固定展示板块清单里的 89 个板块，顺序即清单顺序；`sectorForecast` 按**板块名**与之匹配，未出现的板块整行显示 `—`。
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `sector` | string | ✅ | 板块名，必须与板块清单一致（如 `"半导体"`） |
+| `prevChange` | number | ⬜ | 昨日涨跌幅，单位 %，如 `1.23` 表示 +1.23%；也接受 `"1.23%"` 字符串 |
+| `forecast` | string | ⬜ | 今日预判，仅限 `"看涨"` / `"看跌"` / `"震荡"` / `"弃权"`（英文 `up`/`down`/`flat`/`abstain` 亦可） |
+| `reason` | string | ⬜ | 预判依据一句话，建议 10–40 字 |
+
+```json
+"sectorForecast": [
+  { "sector": "半导体", "prevChange": -3.35, "forecast": "看跌", "reason": "连续两日缩量，跌破关键均线" },
+  { "sector": "旅游及酒店", "prevChange": 1.44, "forecast": "看涨", "reason": "资金自成长切向消费，五日涨幅领先" }
+]
+```
 
 ---
 
@@ -135,7 +155,23 @@ WorkBuddy 晚盘定时任务生成，包含命中验证 + 市场事件。
 | `score` | number | ⬜ | 当日预测总评分，0–100 整数（v2.9.0）。缺失时前端按 `hitResult` 折算（准确命中 100 / 小幅偏差 60 / 明显偏差 20） |
 | `scoreDetail` | object | ⬜ | 分项评分（v2.9.0），各值 0–100：`direction`（方向）/ `timing`（节奏）/ `breadth`（广度）。缺失或某项非法时该分项显示 `—` |
 | `afterHoursSummary` | string | ✅ | 80–200 字，描述今日实际走势与预测的对比 |
+| `sectorResults` | array | ⬜ | 全板块尾盘结果，见下方「sectorResults 元素结构」；缺省时矩阵的「尾盘结果」「命中判定」两列显示 `—` |
 | `marketEvents` | array | ✅ | 当天或近期值得关注的市场事件，建议 3–6 条 |
+
+### sectorResults 元素结构（v3.1.0 新增，可选）
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `sector` | string | ✅ | 板块名，与 `sectorForecast` 同名匹配 |
+| `closeChange` | number | ⬜ | 尾盘涨跌幅，单位 % |
+| `hit` | boolean / string | ⬜ | 命中结论：`true`/`false`，或 `"命中"`/`"未命中"`。**缺失时前端按预判方向推算**：看涨→涨、看跌→跌、震荡→\|涨跌幅\|≤1%，并在该格标注「推算」 |
+
+```json
+"sectorResults": [
+  { "sector": "半导体", "closeChange": -2.51, "hit": true },
+  { "sector": "旅游及酒店", "closeChange": 3.01 }
+]
+```
 
 ### score / scoreDetail（v2.9.0 新增，均可选）
 

@@ -16,8 +16,17 @@
           <span class="pred-block-label">散户情绪</span>
           <div :class="sentimentClass(data.sentiment)" class="sentiment-indicator">
             <span class="sentiment-icon">{{ sentimentIcon(data.sentiment) }}</span>
-            <span class="sentiment-text">{{ sentimentLabel(data.sentiment) }}</span>
+            <span class="sentiment-text">{{ data.sentimentDetail?.available === false ? '无法判断' : sentimentLabel(data.sentiment) }}</span>
           </div>
+        </div>
+
+        <div v-if="data.sentimentDetail" class="pred-block">
+          <span class="pred-block-label">情绪依据</span>
+          <p v-if="data.sentimentDetail.reason">{{ data.sentimentDetail.reason }}</p>
+          <small v-if="data.sentimentDetail.rawSentiment">研究判定 {{ data.sentimentDetail.rawSentiment }}</small>
+          <ul class="cashpro-field-list">
+            <li v-for="metric in sentimentMetrics" :key="metric.label">{{ metric.label }} {{ metric.value }}{{ metric.unit }}</li>
+          </ul>
         </div>
 
         <!-- 利好方向 -->
@@ -55,6 +64,7 @@
       </div>
     </div>
 
+    <ReportMetadata :meta="data.morningMeta" />
     <!-- 导出与分享（v2.8.0）：纯前端生成 Markdown / 分享图 -->
     <ExportBar :history="history" :latest="data" />
 
@@ -62,6 +72,8 @@
 </template>
 
 <script setup>
+import {computed} from 'vue'
+import ReportMetadata from './ReportMetadata.vue'
 import {sentimentClass, sentimentIcon, sentimentLabel} from '../utils/dataLoader.js'
 import EmptyState from './EmptyState.vue'
 import ExportBar from './ExportBar.vue'
@@ -72,4 +84,15 @@ const props = defineProps({
   history: { type: Array, default: () => [] },
 })
 defineEmits(['open-doc'])
+
+const sentimentMetrics = computed(() => {
+  const detail = props.data.sentimentDetail || {}
+  return [
+    { label: '上涨占比', value: detail.risingRatio, unit: '%' },
+    { label: '封板率', value: detail.sealRate, unit: '%' },
+    { label: '跌停占比', value: detail.limitDownRatio, unit: '%' },
+    { label: '成交额比', value: detail.volumeRatio, unit: '倍' },
+    { label: '覆盖', value: detail.coverage, unit: '/4' },
+  ].filter(item => Number.isFinite(item.value))
+})
 </script>

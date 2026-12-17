@@ -19,6 +19,7 @@ CashPro 是一个基于 Vue 3 + Vite 的纯前端静态渲染项目，用于展�
 | 首屏 | `#hero` | `HeroSection.vue` | 品牌文案 + 当日摘要 |
 | 当日交易观点预测 | `#prediction` | `PredictionCard.vue` | 散户情绪、利好/利空方向、观点摘要，整卡可点开完整盘前计划 |
 | 板块研究评级 | `#ranking` | `RankingCard.vue` | 按 夯 > 顶级 > 人上人 > npc > 拉完了 五档展示板块，独立 section，数据为空时表格照常展示 |
+| 全板块预判与命中验证 | `#sectors` | `SectorForecastTable.vue` | 板块清单 89 个板块的昨日涨跌幅、今日预判、预判依据、尾盘结果与命中判定，板块名称列冻结，横向滚动 |
 | 市场复盘 | `#review` | `DailyReview.vue` | 走势回顾 / 方向验证（命中结果）/ 综合要点 |
 | 历史记录 | `#history` | `HistoryTable.vue` | 命中率环形图、事件时间线、7 列历史表格（行可点开当日报告） |
 | 报告导出 | 位于 `#prediction` 内 | `ExportBar.vue` | 「下载 Markdown」按钮，产物含摘要 + `fullReport` 全文 |
@@ -48,13 +49,16 @@ vue-cashPro/
 │   │   ├── HeroSection.vue   # 首屏
 │   │   ├── PredictionCard.vue    # 当日交易观点预测
 │   │   ├── RankingCard.vue       # 板块研究评级（五档独立小卡）
+│   │   ├── SectorForecastTable.vue  # 全板块预判矩阵（89 行，首列冻结）
 │   │   ├── DailyReview.vue       # 市场复盘三列卡片
 │   │   ├── HistoryTable.vue      # 环形图 + 时间线 + 历史表格
 │   │   ├── Footer.vue
 │   │   ├── DocModal.vue
 │   │   └── ExportBar.vue         # Markdown 全文下载条
+│   ├── data/
+│   │   └── sectors.json      # 板块清单（89 项：板块名 + 行业代码）
 │   └── utils/
-│       ├── dataLoader.js     # 数据层：拉取、合并、格式化、评级展开、图表聚合
+│       ├── dataLoader.js     # 数据层：拉取、合并、格式化、评级展开、预判矩阵、图表聚合
 │       └── exporter.js       # 导出层：Markdown 摘要 + fullReport 全文
 ├── scripts/
 │   └── build-data.js         # 数据构建脚本（产出 public/data/data.json）

@@ -4,7 +4,7 @@
       <div class="hero-left">
         <div class="hero-badge">
           <div class="hero-badge-dot"></div>
-          <span class="hero-badge-text">{{ data.date }} 交易日观点</span>
+          <span class="hero-badge-text">{{ badgeText }}</span>
         </div>
 
         <h1 class="hero-headline">
@@ -46,6 +46,9 @@ const props = defineProps({
 const summaryTruncated = computed(() => {
   return '每日盘前AI分析市场走向，精准标注利好利空方向，实时追踪预测命中，助力投资决策更清晰。'
 })
+
+/** 日期未到时只显示文案，不显示占位词 */
+const badgeText = computed(() => (props.data.date ? `${props.data.date} 交易日观点` : '交易日观点'))
 
 function scrollTo(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })

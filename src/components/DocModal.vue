@@ -177,7 +177,7 @@ function renderTable(rows) {
 
 const title = computed(() => {
   const firstLine = (rawMd.value || '').split('\n')[0] || ''
-  return firstLine.startsWith('# ') ? firstLine.slice(2).trim() : '盘前计划'
+  return firstLine.startsWith('# ') ? firstLine.slice(2).trim() : '研报'
 })
 
 const renderedHtml = computed(() => {

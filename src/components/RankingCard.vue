@@ -20,6 +20,22 @@
         </div>
       </div>
     </div>
+    <details v-if="data.rankingDetails?.length" class="cashpro-details">
+      <summary>查看四维评级依据</summary>
+      <div class="cashpro-data-grid">
+        <article v-for="item in data.rankingDetails" :key="item.sector" class="card cashpro-data-item">
+          <strong>{{ item.sector }} · {{ item.grade }}</strong>
+          <small v-if="Number.isFinite(item.rank)">第 {{ item.rank }} 名</small>
+          <span>{{ item.reason }}</span>
+          <ul class="cashpro-field-list">
+            <li v-for="(label, key) in dimensionLabels" v-show="item.dimensions?.[key]" :key="key">{{ label }} {{ item.dimensions?.[key] }}</li>
+            <li v-if="Number.isFinite(item.continuity)">连续支持 {{ item.continuity }} 日</li>
+          </ul>
+          <small v-if="item.risk">风险 {{ item.risk }}</small>
+          <small v-if="item.validation">验证条件 {{ item.validation }}</small>
+        </article>
+      </div>
+    </details>
   </section>
 </template>
 
@@ -31,5 +47,6 @@ import EmptyState from './EmptyState.vue'
 const props = defineProps({ data: { type: Object, required: true } })
 
 /* 始终渲染五档；当日无 ranking 数据时各档板块为空 */
+const dimensionLabels = { relativeStrength: '相对强弱', turnover: '成交额', constituents: '头部成分股', event: '事件驱动' }
 const tiers = computed(() => rankingRows(props.data.ranking))
 </script>

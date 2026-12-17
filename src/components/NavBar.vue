@@ -24,6 +24,7 @@
       <a class="nav-link" href="#hero" @click="menuOpen = false">首页</a>
       <a class="nav-link" href="#prediction" @click="menuOpen = false">交易观点</a>
       <a class="nav-link" href="#ranking" @click="menuOpen = false">板块评级</a>
+      <a class="nav-link" href="#sectors" @click="menuOpen = false">板块预判</a>
       <a class="nav-link" href="#review" @click="menuOpen = false">复盘</a>
       <a class="nav-link" href="#history" @click="menuOpen = false">历史</a>
     </div>

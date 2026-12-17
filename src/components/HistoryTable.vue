@@ -14,7 +14,7 @@
       <!-- 左侧：周度预测成功率环形图（截图风格） -->
       <div class="chart-card chart-pie-hit">
         <div class="chart-card-header">
-          <div class="chart-title">周度预测成功率</div>
+          <div class="chart-title">近 5 个复盘日评级分布</div>
           <div class="chart-subtitle">{{ dateRange }} · 共 {{ history.length }} 个交易日</div>
         </div>
 
@@ -110,6 +110,17 @@
 
     <RankingHeatmapChart v-if="history.length" :history="history" />
 
+    <details v-if="sectorPerformance.length" class="cashpro-details">
+      <summary>查看历史板块命中率</summary>
+      <p>统计已加载历史中有明确看涨或看跌结论且已结算的板块。</p>
+      <div class="cashpro-data-grid">
+        <div v-for="item in sectorPerformance" :key="item.name" class="card cashpro-data-item">
+          <strong>{{ item.name }}</strong>
+          <span>{{ item.hits }}/{{ item.settled }} · {{ item.rate }}%</span>
+        </div>
+      </div>
+    </details>
+
     <!-- Table -->
     <div v-if="history.length" class="table-shell">
       <div class="table-head">
@@ -131,12 +142,12 @@
           tabindex="0"
           :title="row.fullReport ? '点击查看当日完整盘前计划' : '当日暂无完整报告'"
           @click="openDoc(row)"
-          @keydown.enter="openDoc(row)"
-          @keydown.space.prevent="openDoc(row)"
+          @keydown.enter.self="openDoc(row)"
+          @keydown.space.self.prevent="openDoc(row)"
         >
           <span class="table-td table-td-date">{{ row.date }}</span>
           <span :class="sentimentTextClass(row.sentiment)" class="table-td table-td-sentiment">
-            {{ sentimentLabel(row.sentiment) }}
+            {{ row.sentimentDetail?.available === false ? '无法判断' : sentimentLabel(row.sentiment) }}
           </span>
           <span class="table-td table-td-summary">{{ row._summary }}</span>
           <span class="table-td table-td-tags">
@@ -152,6 +163,7 @@
           <span class="table-td table-td-after">
             <template v-if="row._after">{{ row._after }}</template>
             <EmptyState v-else title="—" variant="inline" />
+            <button v-if="row.fullReview" class="cashpro-report-link" type="button" @click.stop="openReview(row)">盘后全文</button>
           </span>
         </div>
       </div>
@@ -172,6 +184,7 @@
 
 <script setup>
 import {computed, ref} from 'vue'
+import {sectorMatrix} from '../utils/dataLoader.js'
 import {
   hitResultClass,
   hitResultLabel,
@@ -195,6 +208,26 @@ const props = defineProps({
 
 const emit = defineEmits(['open-doc', 'retry-history'])
 
+const sectorPerformance = computed(() => {
+  const byName = new Map()
+  for (const day of props.history) {
+    if (!day.sectorResults?.length) continue
+    const bullish = new Set(day.bullishDirections)
+    const bearish = new Set(day.bearishDirections)
+    for (const row of sectorMatrix(day)) {
+      const direction = row.forecast || (bullish.has(row.name) ? '看涨' : bearish.has(row.name) ? '看跌' : '')
+      if ((direction !== '看涨' && direction !== '看跌') || row.hit === null) continue
+      const item = byName.get(row.name) || { name: row.name, settled: 0, hits: 0 }
+      item.settled += 1
+      if (row.hit) item.hits += 1
+      byName.set(row.name, item)
+    }
+  }
+  return [...byName.values()]
+    .map(item => ({ ...item, rate: Math.round(1000 * item.hits / item.settled) / 10 }))
+    .sort((a, b) => b.settled - a.settled || a.name.localeCompare(b.name, 'zh-CN'))
+})
+
 const showFailed = ref(false)
 const incomplete = computed(() => props.failedDates.length > 0)
 
@@ -202,6 +235,10 @@ const incomplete = computed(() => props.failedDates.length > 0)
 function openDoc(row) {
   if (!row || !row.fullReport) return
   emit('open-doc', { rawMarkdown: row.fullReport, date: row.date })
+}
+
+function openReview(row) {
+  emit('open-doc', { rawMarkdown: row.fullReview, date: row.date })
 }
 
 /* ── 配色（截图风格固定配色）────────────────── */
@@ -240,7 +277,10 @@ const dateRange = computed(() => {
    分类：准确命中 / 小幅偏差 / 明显偏差
    ═══════════════════════════════════════════ */
 const CATEGORIES = ['准确命中', '小幅偏差', '明显偏差']
-const pieTotal = computed(() => props.history.length)
+const recentReviews = computed(() => props.history
+  .filter(row => CATEGORIES.includes(normalizeHitResult(row.hitResult)))
+  .slice(0, 5))
+const pieTotal = computed(() => recentReviews.value.length)
 
 // 映射 hitResult → 三分类；统一走 dataLoader 的归一化，
 // 线上真实数据里出现过「对」这种简写，不能只认契约里的三个值
@@ -252,7 +292,7 @@ function mapToCategory(hitResult) {
 const pieStats = computed(() => {
   const counts = {}
   CATEGORIES.forEach(c => { counts[c] = 0 })
-  props.history.forEach(row => {
+  recentReviews.value.forEach(row => {
     const cat = mapToCategory(row.hitResult)
     if (counts.hasOwnProperty(cat)) counts[cat]++
   })

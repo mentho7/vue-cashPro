@@ -35,6 +35,21 @@
       </div>
     </div>
 
+    <!-- 全板块预判矩阵：统计条 + 六列表格 -->
+    <div v-else-if="variant === 'sectors'" class="sk-sectors">
+      <div class="sk-sectors-stats">
+        <div v-for="n in 4" :key="n" class="sk sk-stat"></div>
+      </div>
+      <div class="sk-table">
+        <div class="sk-table-head sk-sectors-row">
+          <div v-for="n in 6" :key="n" class="sk sk-th"></div>
+        </div>
+        <div v-for="n in 6" :key="n" class="sk-table-row sk-sectors-row">
+          <div v-for="c in 6" :key="c" class="sk sk-td"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- 复盘：三列卡片 -->
     <div v-else-if="variant === 'review'" class="sk-review-grid">
       <div v-for="n in 3" :key="n" class="sk-review-card">
@@ -80,7 +95,7 @@
 defineProps({
   /** 区块标签，与真实区块的 section-tag 文案一致 */
   tag: { type: String, required: true },
-  /** prediction | ranking | review | history */
+  /** prediction | ranking | sectors | review | history */
   variant: { type: String, default: 'prediction' },
 })
 </script>

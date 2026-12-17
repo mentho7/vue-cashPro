@@ -13,7 +13,7 @@
       :retry-text="'重新加载今日数据'"
       :state="todayState"
       :sub="heroSub"
-      :title="todayTitle"
+      :title="todayLabel + '交易观点'"
       :variant="'prediction'"
       tag="当日交易观点预测"
       @retry="retryToday"
@@ -29,12 +29,28 @@
       :retry-text="'重新加载今日数据'"
       :state="todayState"
       :sub="'按研究证据强度分五档：夯 ＞ 顶级 ＞ 人上人 ＞ npc ＞ 拉完了。'"
-      :title="todayTitle + ' 板块研究评级'"
+      :title="todayLabel + '板块研究评级'"
       :variant="'ranking'"
       tag="板块研究评级"
       @retry="retryToday"
     >
       <RankingCard :data="latest" />
+    </SectionBoundary>
+
+    <!-- 全板块预判矩阵 -->
+    <SectionBoundary
+      :empty-hint="'今日 morning 数据尚未生成，板块预判矩阵将在数据到达后自动出现。'"
+      :empty-title="'今日板块预判尚未生成'"
+      :error-hint="todayError || '请检查网络后重试。'"
+      :retry-text="'重新加载今日数据'"
+      :state="todayState"
+      :sub="'覆盖板块清单全部 89 个板块：昨日涨跌幅、盘前预判、预判依据、尾盘结果与命中判定逐条对照。'"
+      :title="todayLabel + '板块预判矩阵'"
+      :variant="'sectors'"
+      tag="全板块预判与命中验证"
+      @retry="retryToday"
+    >
+      <SectorForecastTable :data="latest" />
     </SectionBoundary>
 
     <!-- 市场复盘 -->
@@ -44,13 +60,13 @@
       :error-hint="todayError || '请检查网络后重试。'"
       :retry-text="'重新加载今日数据'"
       :state="todayState"
-      :sub="'全面复盘上一日 A 股走势，结合预测方向验证命中结果，提炼盘后关键总结。'"
-      :title="todayTitle + ' 复盘报告'"
+      :sub="'复盘当日 A 股走势，结合预测方向验证命中结果，提炼盘后关键总结。'"
+      :title="todayLabel + '复盘报告'"
       :variant="'review'"
       tag="市场复盘与命中验证"
       @retry="retryToday"
     >
-      <DailyReview :data="latest" :history="history" />
+      <DailyReview :data="latest" :history="history" @open-review="openDoc(latest.fullReview)" />
     </SectionBoundary>
 
     <!-- 历史记录：独立加载链，不受今日数据影响 -->
@@ -97,12 +113,13 @@
 
 <script setup>
 import {computed, onMounted, ref, shallowRef} from 'vue'
-import {loadHistory, loadToday, resetHistory, resetToday} from './utils/dataLoader.js'
+import {loadHistory, loadServerDate, loadToday, resetHistory, resetToday} from './utils/dataLoader.js'
 import NavBar from './components/NavBar.vue'
 import HeroSection from './components/HeroSection.vue'
 import DailyReview from './components/DailyReview.vue'
 import PredictionCard from './components/PredictionCard.vue'
 import RankingCard from './components/RankingCard.vue'
+import SectorForecastTable from './components/SectorForecastTable.vue'
 import HistoryTable from './components/HistoryTable.vue'
 import FooterSection from './components/Footer.vue'
 import SectionBoundary from './components/SectionBoundary.vue'
@@ -146,9 +163,12 @@ const showModal = ref(false)
 const docMarkdown = ref('')
 const docError = ref('')
 
-/* ── 首屏：日期位与标题在数据到达前给中性占位 ── */
-const heroData = computed(() => ({ date: latest.value?.date || '今日' }))
-const todayTitle = computed(() => latest.value?.date || '今日')
+/* ── 日期位：取服务器日期，与数据文件按同一时钟对齐 ──
+ * 服务器日期到达前标题只留区块名，不显示「今日」这类占位词。
+ */
+const serverDate = ref('')
+const todayLabel = computed(() => (serverDate.value ? `${serverDate.value} ` : ''))
+const heroData = computed(() => ({ date: serverDate.value }))
 const heroSub = computed(() => {
   if (todayState.value === 'ready') return '基于散户情绪与板块资金流向，洞察多空方向。'
   if (todayState.value === 'loading') return '正在加载今日盘前观点，各区块将独立呈现。'
@@ -226,6 +246,7 @@ function openRowDoc(payload) {
 
 onMounted(() => {
   // 两条链并行，谁先到谁先渲染，互不阻塞
+  loadServerDate().then(date => { serverDate.value = date })
   loadTodayChain()
   loadHistoryChain()
 })
