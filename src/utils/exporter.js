@@ -8,19 +8,11 @@
  * 为什么不引第三方库：整条链路只是拼字符串，自己写反而能精确控制输出格式。
  */
 
+import {normalizeHitResult, recentReviewDays, REVIEW_CATEGORIES, REVIEW_WINDOW} from './dataLoader.js'
+
 /* ─── Markdown 导出 ───────────────────────── */
 
 const pad2 = n => String(n).padStart(2, '0')
-
-/* 命中结果归一化：与 dataLoader 保持同一套映射 */
-function normalizeHit(raw) {
-  const v = String(raw || '').trim()
-  if (!v) return ''
-  if (v === '对' || v === '命中' || v === '正确' || v === '准确') return '准确命中'
-  if (v === '部分命中' || v === '部分' || v === '偏差') return '小幅偏差'
-  if (v === '错' || v === '错误' || v === '未命中') return '明显偏差'
-  return v
-}
 
 function todayCn() {
   const d = new Date()
@@ -97,8 +89,9 @@ export function buildMarkdown(latest, history = []) {
   if (stats.total) {
     lines.push('## 历史命中统计')
     lines.push('')
-    lines.push(`- 统计区间：${history[history.length - 1].date} — ${history[0].date}`)
-    lines.push(`- 交易日数：${stats.total}`)
+    lines.push(`- 统计口径：最近 ${REVIEW_WINDOW} 个有效复盘日`)
+    lines.push(`- 统计区间：${stats.window[stats.window.length - 1].date} — ${stats.window[0].date}`)
+    lines.push(`- 复盘日数：${stats.total}`)
     lines.push(`- 准确命中：${stats.accurate} 次（${stats.accuratePct.toFixed(1)}%）`)
     lines.push(`- 小幅偏差：${stats.partial} 次`)
     lines.push(`- 明显偏差：${stats.deviation} 次`)
@@ -142,21 +135,24 @@ export function buildFullMarkdown(latest, history = []) {
 
 /** 命中结果统计 */
 export function hitStats(history = []) {
-  const total = history.length
+  // 与页面环形图同一窗口：最近 N 个有效复盘日（hitResult 可归类的行）
+  const window = recentReviewDays(history)
+  const total = window.length
   let accurate = 0
   let partial = 0
   let deviation = 0
 
-  history.forEach(row => {
+  window.forEach(row => {
     // 线上存在「对」等简写，必须走统一归一化，否则真实数据会统计成 0
-    const hit = normalizeHit(row.hitResult)
-    if (hit === '准确命中') accurate++
-    else if (hit === '小幅偏差') partial++
-    else if (hit === '明显偏差') deviation++
+    const hit = normalizeHitResult(row.hitResult)
+    if (hit === REVIEW_CATEGORIES[0]) accurate++
+    else if (hit === REVIEW_CATEGORIES[1]) partial++
+    else if (hit === REVIEW_CATEGORIES[2]) deviation++
   })
 
   return {
     total,
+    window,
     accurate,
     partial,
     deviation,

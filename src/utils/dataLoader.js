@@ -772,6 +772,23 @@ export function normalizeHitResult(raw) {
   return v
 }
 
+/** 复盘评级三分类（环形图图例与命中统计共用） */
+export const REVIEW_CATEGORIES = ['准确命中', '小幅偏差', '明显偏差']
+
+/** 命中统计窗口：最近 N 个有效复盘日 */
+export const REVIEW_WINDOW = 5
+
+/**
+ * 最近 N 个有效复盘日。
+ * history 为新 → 旧；只保留 hitResult 归一化后可归类的行，再取最新的 limit 条。
+ * 页面环形图、副标题与导出 Markdown 的历史命中统计共用此函数，保证口径一致。
+ */
+export function recentReviewDays(history = [], limit = REVIEW_WINDOW) {
+  return (Array.isArray(history) ? history : [])
+    .filter(row => row && REVIEW_CATEGORIES.includes(normalizeHitResult(row.hitResult)))
+    .slice(0, limit)
+}
+
 /** 命中结果 → 得分，用于评分趋势 */
 const HIT_SCORE = {
   '准确命中': 100,

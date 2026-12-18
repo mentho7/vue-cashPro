@@ -11,11 +11,11 @@
 
     <!-- ============ 双卡片行：环形图 + 时间线 ============ -->
     <div v-if="history.length" class="charts-row">
-      <!-- 左侧：周度预测成功率环形图（截图风格） -->
+      <!-- 左侧：近 5 个复盘日评级分布环形图（截图风格） -->
       <div class="chart-card chart-pie-hit">
         <div class="chart-card-header">
-          <div class="chart-title">近 5 个复盘日评级分布</div>
-          <div class="chart-subtitle">{{ dateRange }} · 共 {{ history.length }} 个交易日</div>
+          <div class="chart-title">近 {{ REVIEW_WINDOW }} 个复盘日评级分布</div>
+          <div class="chart-subtitle">{{ windowLabel }}</div>
         </div>
 
         <div class="donut-chart-wrap">
@@ -184,7 +184,7 @@
 
 <script setup>
 import {computed, ref} from 'vue'
-import {sectorMatrix} from '../utils/dataLoader.js'
+import {REVIEW_CATEGORIES, REVIEW_WINDOW, recentReviewDays, sectorMatrix} from '../utils/dataLoader.js'
 import {
   hitResultClass,
   hitResultLabel,
@@ -265,22 +265,21 @@ const rows = computed(() =>
   }))
 )
 
-/* ── 日期范围 ──────────────────────────── */
-const dateRange = computed(() => {
-  const h = props.history
-  if (!h.length) return ''
-  return h[h.length - 1].date + ' — ' + h[0].date
-})
-
 /* ═══════════════════════════════════════════
-   环形图：周度预测成功率
+   环形图：近 N 个复盘日评级分布
    分类：准确命中 / 小幅偏差 / 明显偏差
+   窗口选取与导出 Markdown 共用 dataLoader 的 recentReviewDays()，口径一致
    ═══════════════════════════════════════════ */
-const CATEGORIES = ['准确命中', '小幅偏差', '明显偏差']
-const recentReviews = computed(() => props.history
-  .filter(row => CATEGORIES.includes(normalizeHitResult(row.hitResult)))
-  .slice(0, 5))
+const CATEGORIES = REVIEW_CATEGORIES
+const recentReviews = computed(() => recentReviewDays(props.history))
 const pieTotal = computed(() => recentReviews.value.length)
+
+/* ── 副标题：与环形图同一窗口（最近 N 个有效复盘日）── */
+const windowLabel = computed(() => {
+  const rows = recentReviews.value
+  if (!rows.length) return '暂无有效复盘日'
+  return `${rows[rows.length - 1].date} — ${rows[0].date} · 共 ${rows.length} 个复盘日`
+})
 
 // 映射 hitResult → 三分类；统一走 dataLoader 的归一化，
 // 线上真实数据里出现过「对」这种简写，不能只认契约里的三个值
