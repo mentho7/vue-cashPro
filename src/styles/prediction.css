@@ -1,0 +1,206 @@
+/* ═══════════════════════════════════════════════
+   Daily Review
+   ═══════════════════════════════════════════════ */
+.review-body {
+  font-size: 15px; font-weight: 400;
+  color: var(--text-body);
+  line-height: 1.8;
+  max-width: 800px;
+  white-space: pre-line;
+}
+
+/* ═══════════════════════════════════════════════
+   Prediction Card
+   ═══════════════════════════════════════════════ */
+.pred-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+}
+
+.pred-block {
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+.pred-block-label {
+  font-size: 12px; font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* 情绪指示器 */
+.sentiment-indicator {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 10px 22px;
+  border-radius: var(--r-full);
+  border: 1px solid;
+  align-self: flex-start;
+}
+
+.sentiment-bullish {
+  background: rgba(242,84,91,0.14);
+  border-color: rgba(242,84,91,0.4);
+}
+
+.sentiment-bearish {
+  background: rgba(22,185,129,0.14);
+  border-color: rgba(22,185,129,0.4);
+}
+
+.sentiment-neutral {
+  background: rgba(199,168,106,0.12);
+  border-color: rgba(199,168,106,0.35);
+}
+
+.sentiment-icon { font-size: 18px; }
+
+.sentiment-text { font-size: 15px; font-weight: 700; }
+
+.sentiment-bullish .sentiment-text { color: var(--red); }
+.sentiment-bearish .sentiment-text { color: var(--green); }
+.sentiment-neutral .sentiment-text { color: var(--gold); }
+
+/* 方向标签 */
+.dir-tags {
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+
+.dir-tag {
+  display: inline-flex; align-items: center;
+  padding: 7px 16px;
+  border-radius: var(--r-full);
+  font-size: 13px; font-weight: 500;
+  border: 1px solid;
+  transition: transform 0.2s;
+}
+
+.dir-tag:hover { transform: translateY(-1px); }
+
+.dir-tag-bullish {
+  background: rgba(242,84,91,0.12);
+  border-color: rgba(242,84,91,0.3);
+  color: #F27A7A;
+}
+
+.dir-tag-bearish {
+  background: rgba(22,185,129,0.12);
+  border-color: rgba(22,185,129,0.3);
+  color: #3CD68D;
+}
+
+.dir-tag-empty {
+  background: transparent;
+  border-color: var(--card-border);
+  color: var(--text-muted);
+}
+
+/* 总结原文 */
+.pred-summary {
+  margin-top: 16px;
+  padding-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pred-summary-label {
+  font-size: 12px; font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pred-summary-text {
+  font-size: 15px; font-weight: 400;
+  color: var(--text-body);
+  line-height: 1.85;
+  max-width: 860px;
+}
+
+/* ═══════════════════════════════════════════════
+   板块研究评级表（ranking）
+   每档一张独立小卡：左列档位 夯 > 顶级 > 人上人 > npc > 拉完了，右列该档板块，无表头
+   ═══════════════════════════════════════════════ */
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+/* 档位小卡：左侧色条用 --tier-color 着色，档与档之间留空形成层次 */
+.rank-item {
+  display: grid;
+  /* 档位列随视口收放（64–118px），板块列 minmax(0,1fr) 才允许被压缩、触发换行 */
+  grid-template-columns: clamp(64px, 18vw, 118px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 14px 18px;
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(42,56,85,0.85);
+  border-left: 3px solid var(--tier-color);
+  background: rgba(15,26,46,0.55);
+}
+
+/* 档位：纯文字，颜色与左侧色条一致 */
+.rank-tier {
+  font-size: 15px; font-weight: 700;
+  color: var(--tier-color);
+  line-height: 1.35;
+  /* 窄屏下允许档位名折行，不撑破左列 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* 档位配色：红 → 金 → 紫 → 灰蓝 → 深灰 */
+.rank-item-s { --tier-color: #F2545B; }
+.rank-item-a { --tier-color: #C7A86A; }
+.rank-item-b { --tier-color: #A78BFA; }
+.rank-item-c { --tier-color: #8A9BB8; }
+.rank-item-d { --tier-color: #707C90; }
+
+.rank-sectors {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  min-width: 0;
+}
+
+.rank-sector {
+  display: inline-flex; align-items: center;
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: var(--r-full);
+  background: rgba(127,176,255,0.10);
+  font-size: 13px; font-weight: 500;
+  color: var(--text-body);
+  line-height: 1.4;
+  /* 窄屏时板块名在胶囊内自行换行，而不是把卡片撑出视口 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rank-sector-empty {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* 预测卡改为原生按钮：重置按钮外观，保留卡片既有视觉 */
+button.pred-card {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  appearance: none;
+}
+button.pred-card:disabled {
+  cursor: not-allowed;
+}
+button.pred-card:disabled .card-click-hint {
+  opacity: 0.55;
+}
+button.pred-card:focus-visible {
+  outline: 2px solid rgba(127,176,255,0.55);
+  outline-offset: 2px;
+}

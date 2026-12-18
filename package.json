@@ -1,9 +1,11 @@
 {
   "name": "cashpro",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "CashPro - AI 大盘预测数据看板（静态渲染）",
   "type": "module",
   "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check-data": "node scripts/check-data.js",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

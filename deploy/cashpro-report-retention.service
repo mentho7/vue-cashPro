@@ -1,0 +1,8 @@
+[Unit]
+Description=Keep the five most recent CashPro report dates online
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/cashpro-report-retention.py
+StateDirectory=cashpro-report-archive
+StateDirectoryMode=0700

@@ -1,0 +1,229 @@
+/* ═══════════════════════════════════════════════
+   Responsive
+   ═══════════════════════════════════════════════ */
+@media (max-width: 1100px) {
+  .sector-matrix {
+    --sector-cols: 116px 88px 82px minmax(200px, 1fr) 88px 100px;
+  }
+  .sector-cell { padding: 0 10px; }
+
+  .table-shell {
+    --table-cols: 100px 68px minmax(140px, 1.2fr) minmax(100px, 1fr) minmax(100px, 1fr) 70px minmax(130px, 1fr);
+  }
+  .table-head,
+  .table-row {
+    padding: 12px 18px;
+  }
+  .table-th { font-size: 11px; }
+}
+
+@media (max-width: 960px) {
+  .pred-grid { grid-template-columns: 1fr; gap: 20px; }
+
+  .table-shell {
+    border-radius: var(--r-md);
+    --table-cols: 90px 62px minmax(130px, 1.2fr) minmax(90px, 1fr) minmax(90px, 1fr) 64px minmax(120px, 1fr);
+  }
+  .table-head,
+  .table-row {
+    padding: 10px 14px;
+  }
+  .table-th { font-size: 10px; }
+  .table-td { font-size: 12px; }
+}
+
+@media (max-width: 860px) {
+  .nav-toggle { display: flex; }
+
+  .nav-links {
+    position: absolute; top: 100%; left: 0; right: 0;
+    flex-direction: column; align-items: stretch; gap: 0;
+    padding: 6px clamp(20px, 6vw, 60px) 14px;
+    background: rgba(5,11,26,0.96);
+    backdrop-filter: blur(16px);
+    display: none;
+  }
+
+  .nav-links.open { display: flex; }
+
+  .nav-link {
+    padding: 14px 0;
+    font-size: 15px;
+  }
+
+  .nav-link::after { display: none; }
+
+  .hero-headline { font-size: clamp(30px, 7vw, 44px); }
+  .hero-sub { font-size: 15px; }
+
+  /* 双卡片 → 单列 */
+  .charts-row { grid-template-columns: 1fr; gap: 20px; }
+  .donut-chart-wrap { flex-direction: column; align-items: center; }
+
+  /* 骨架屏同步改单列 */
+  .sk-charts-row { grid-template-columns: 1fr; gap: 20px; }
+  .sk-donut { width: 150px; height: 150px; }
+
+  /* 历史骨架表与真实表格共用横向滚动策略 */
+  .sk-table { overflow-x: auto; }
+  .sk-table-head,
+  .sk-table-row {
+    grid-template-columns: 100px 64px 220px 240px 240px 76px 200px;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  /* 预判矩阵：窄屏保留横向滚动与冻结首列 */
+  .sector-matrix {
+    --sector-cols: 104px 82px 76px 210px 82px 92px;
+    --sector-min-width: 646px;
+  }
+  .sector-matrix-row { min-height: 72px; }
+  .sector-cell { font-size: 12px; padding: 0 8px; }
+  .sector-matrix-stats { gap: 8px; }
+  .sector-stat { padding: 8px 12px; }
+
+  /* 历史表：窄屏不再压缩列宽，改为固定行高 + 横向滚动，
+     避免长板块名被挤成一字一行、把行高撑成畸形 */
+  .table-shell {
+    --table-cols: 100px 64px 220px 240px 240px 76px 200px;
+    --table-row-h: 96px;
+  }
+  /* 列宽固定后让表头与行按内容宽度展开，横向滚动由 .table-shell 承担 */
+  .table-head,
+  .table-row {
+    width: max-content;
+    min-width: 100%;
+  }
+  .table-row {
+    height: var(--table-row-h);
+    align-items: center;
+    overflow: hidden;
+  }
+  .table-td { align-items: center; padding-top: 0; }
+  .table-td-summary,
+  .table-td-after {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  /* 板块名改为单行省略，避免长名称逐字换行把行高撑高；完整名称见 title */
+  .table-td-tags { align-items: center; overflow: hidden; }
+  .table-tag-inline {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .sector-matrix {
+    --sector-cols: 92px 74px 70px 180px 74px 84px;
+  }
+  .sector-cell { font-size: 11px; padding: 0 7px; }
+  .sector-stat-label { font-size: 11px; }
+  .sector-stat-value { font-size: 14px; }
+
+  .section { padding: 40px clamp(24px, 5vw, 40px); gap: 18px; }
+  .card { padding: 28px 22px; }
+
+  .hero-actions { flex-direction: column; align-items: flex-start; gap: 14px; }
+
+  .table-head,
+  .table-row {
+    padding: 10px 10px;
+  }
+  .table-th { font-size: 10px; letter-spacing: 0.02em; }
+  .table-td { font-size: 11px; }
+  .footer-bottom { flex-direction: column; align-items: flex-start; gap: 6px; }
+
+  .review-card-wide { padding: 28px 20px; border-radius: var(--r-lg); }
+  .review-part { padding: 20px 0; gap: 14px; }
+  .review-part-title { font-size: 16px; }
+  .review-part-text { font-size: 14px; line-height: 1.75; }
+
+  /* 三列网格 → 单列 */
+  .review-grid-triple { grid-template-columns: 1fr; gap: 16px; }
+  .sk-review-grid { grid-template-columns: 1fr; gap: 16px; }
+
+  /* 评级表：档位列收窄，板块区随视口自适应换行 */
+  .rank-item { grid-template-columns: clamp(56px, 20vw, 92px) minmax(0, 1fr); gap: 12px; padding: 12px 14px; }
+  .rank-tier { font-size: 14px; }
+  .rank-sector { padding: 4px 10px; font-size: 12px; }
+
+  .sk-rank-item { grid-template-columns: clamp(56px, 20vw, 92px) minmax(0, 1fr); gap: 12px; padding: 12px 14px; }
+
+  /* 空态与骨架屏移动端收敛 */
+  .empty-state { padding: 40px 18px; }
+  .empty-state-hint { font-size: 12px; }
+  .sk-table-head,
+  .sk-table-row { padding: 12px 14px; }
+  .sk-chart-card { padding: 22px 20px 20px; }
+
+  /* 不完整提示窄屏改为纵向堆叠 */
+  .data-notice { flex-direction: column; align-items: stretch; gap: 12px; }
+  .data-notice-retry { align-self: flex-start; }
+
+  /* 导出条窄屏纵向堆叠，按钮占满宽度更好点 */
+  .export-bar { flex-direction: column; align-items: stretch; }
+  .export-bar-actions { flex-direction: column; }
+  .export-btn { width: 100%; }
+
+  /* 评分卡窄屏：环形图居中，分项改单列 */
+  .score-card { padding: 22px 20px; gap: 18px; }
+  .score-main { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .score-parts { grid-template-columns: 1fr; gap: 16px; }
+
+  /* 环形图 + 时间线移动端 */
+  .chart-card { padding: 22px 20px 20px; }
+  .donut-chart-wrap { gap: 18px; }
+  .donut-svg { width: 150px; height: 150px; }
+
+  /* Modal 移动端 */
+  .modal-overlay { padding: 0; align-items: flex-end; }
+  .modal-container {
+    max-width: 100%;
+    max-height: 92vh;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    border-bottom: none;
+  }
+  .modal-header { padding: 16px 20px; }
+  .modal-title { font-size: 15px; }
+  .modal-body { padding: 0 20px 24px; }
+  .modal-body h1 { font-size: 19px; }
+  .modal-body h2 { font-size: 15px; }
+  .modal-body h3 { font-size: 14px; }
+  .modal-body p { font-size: 13px; }
+  .md-table th, .md-table td { padding: 8px 10px; font-size: 11px; }
+}
+
+.cashpro-data-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+  margin-block: .75rem;
+}
+.cashpro-data-item {
+  display: grid;
+  align-content: start;
+  gap: .35rem;
+  padding: .85rem;
+  overflow-wrap: anywhere;
+}
+.cashpro-details {
+  margin-block: .75rem;
+  overflow-wrap: anywhere;
+}
+.cashpro-details summary { cursor: pointer; }
+.cashpro-field-list { list-style: none; padding: 0; }
+.cashpro-report-link {
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  padding: .25rem;
+  font: inherit;
+}

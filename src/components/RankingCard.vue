@@ -1,12 +1,12 @@
 <template>
-  <section id="ranking" class="section">
+  <section class="section">
     <div class="section-header">
       <div class="section-tag">
         <div class="section-tag-line"></div>
         <span class="section-tag-label">板块研究评级</span>
       </div>
       <h2 class="section-title">{{ data.date }} 板块研究评级</h2>
-      <p class="section-sub">按研究证据强度分五档：夯 ＞ 顶级 ＞ 人上人 ＞ npc ＞ 拉完了。</p>
+      <p class="section-sub">按当日重要消息、受益程度和量价表现综合排序。</p>
     </div>
 
     <!-- 五档评级表：每档一张独立小卡，左侧档位、右侧该档板块，无表头。
@@ -41,7 +41,7 @@
 
 <script setup>
 import {computed} from 'vue'
-import {rankingRows} from '../utils/dataLoader.js'
+import {rankingRows} from '../utils/ranking.js'
 import EmptyState from './EmptyState.vue'
 
 const props = defineProps({ data: { type: Object, required: true } })

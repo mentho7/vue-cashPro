@@ -84,6 +84,9 @@ server {
         # 跨域允许 (开发环境从其他端口访问时需要)
         add_header Access-Control-Allow-Origin "*" always;
         add_header Access-Control-Allow-Methods "GET, OPTIONS" always;
+        # 跨域时浏览器只暴露安全白名单响应头，必须显式暴露 Date，
+        # 前端才能读到服务器日期（用于标题与当日文件名）
+        add_header Access-Control-Expose-Headers "Date, Content-Type, Content-Length, ETag" always;
 
         # 不缓存数据文件，确保每次请求都是最新的
         add_header Cache-Control "no-cache, no-store, must-revalidate" always;
@@ -94,7 +97,7 @@ server {
             application/json json;
         }
 
-        # 只允许 GET 请求
+        # 只允许 GET 请求（nginx 同时放行 HEAD，前端用 HEAD 读取响应头 Date）
         limit_except GET {
             deny all;
         }

@@ -14,7 +14,7 @@
 import {computed} from 'vue'
 import ChartCard from './ChartCard.vue'
 import {CHART_COLORS, TIER_COLORS, baseAxisStyle, baseTooltipStyle} from '../utils/chartTheme.js'
-import {RANKING_TIERS, rankingHeatmap} from '../utils/dataLoader.js'
+import {RANKING_TIERS, rankingHeatmap} from '../utils/ranking.js'
 
 const props = defineProps({
   history: { type: Array, default: () => [] },

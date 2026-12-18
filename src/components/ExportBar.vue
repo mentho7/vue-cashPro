@@ -11,8 +11,9 @@
     <div class="export-bar-actions">
       <button
         :aria-busy="busy"
-        :disabled="busy"
+        :disabled="busy || !exportReady"
         class="export-btn export-btn-primary"
+        :title="exportReady ? '' : '今日早报尚未生成，暂无可导出的报告'"
         type="button"
         @click="exportMarkdown"
       >
@@ -24,15 +25,18 @@
 </template>
 
 <script setup>
-import {ref} from 'vue'
+import {computed, ref} from 'vue'
 import {buildFullMarkdown, downloadText} from '../utils/exporter.js'
 
 const props = defineProps({
   latest: { type: Object, default: null },
   history: { type: Array, default: () => [] },
+  /** 早报是否已到达且含可用内容 */
+  available: { type: Boolean, default: true },
 })
 
 const busy = ref(false)
+const exportReady = computed(() => Boolean(props.available && props.latest && props.latest.hasMorning !== false))
 
 /** loading 至少展示这么久，避免生成太快时按钮状态一闪而过 */
 const MIN_BUSY_MS = 320
@@ -43,7 +47,7 @@ const MIN_BUSY_MS = 320
  * 交互约定：过程只用按钮 loading 表达，不弹任何成功/失败文案。
  */
 async function exportMarkdown() {
-  if (!props.latest || busy.value) return
+  if (!props.latest || !exportReady.value || busy.value) return
 
   busy.value = true
   const startedAt = Date.now()

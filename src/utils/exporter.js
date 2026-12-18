@@ -8,7 +8,8 @@
  * 为什么不引第三方库：整条链路只是拼字符串，自己写反而能精确控制输出格式。
  */
 
-import {normalizeHitResult, recentReviewDays, REVIEW_CATEGORIES, REVIEW_WINDOW} from './dataLoader.js'
+import {hitStats, REVIEW_WINDOW} from './review.js'
+export {hitStats}
 
 /* ─── Markdown 导出 ───────────────────────── */
 
@@ -114,9 +115,11 @@ export function buildMarkdown(latest, history = []) {
  */
 export function buildFullMarkdown(latest, history = []) {
   const head = buildMarkdown(latest, history)
-  const report = String(latest?.fullReport || '').trim()
+  const raw = latest?.fullReport
+  const report = typeof raw === 'string' ? raw : ''
 
-  if (!report) {
+  // 只用 trim 判断是否为空；输出使用原文，保留首行缩进、尾部空行与代码块边界
+  if (!report.trim()) {
     return [
       head,
       '> 当日数据未提供 fullReport 全文，以上摘要即全部可用内容。',
@@ -124,40 +127,11 @@ export function buildFullMarkdown(latest, history = []) {
     ].join('\n')
   }
 
-  return [
-    head,
-    '<!-- 以下为 fullReport 原文，完整未删改 -->',
-    '',
-    report,
-    '',
-  ].join('\n')
-}
-
-/** 命中结果统计 */
-export function hitStats(history = []) {
-  // 与页面环形图同一窗口：最近 N 个有效复盘日（hitResult 可归类的行）
-  const window = recentReviewDays(history)
-  const total = window.length
-  let accurate = 0
-  let partial = 0
-  let deviation = 0
-
-  window.forEach(row => {
-    // 线上存在「对」等简写，必须走统一归一化，否则真实数据会统计成 0
-    const hit = normalizeHitResult(row.hitResult)
-    if (hit === REVIEW_CATEGORIES[0]) accurate++
-    else if (hit === REVIEW_CATEGORIES[1]) partial++
-    else if (hit === REVIEW_CATEGORIES[2]) deviation++
-  })
-
-  return {
-    total,
-    window,
-    accurate,
-    partial,
-    deviation,
-    accuratePct: total ? (accurate / total) * 100 : 0,
-  }
+  // head 以换行结尾；注释与原文之间隔一空行。原文自带结尾换行时不再追加，避免改变尾部空白。
+  return head
+    + '<!-- 以下为 fullReport 原文，完整未删改 -->\n\n'
+    + report
+    + (report.endsWith('\n') ? '' : '\n')
 }
 
 /* ─── 下载 ────────────────────────────────── */

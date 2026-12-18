@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="行情硬币">
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#12313C"/>
+  <circle cx="32" cy="32" r="21" fill="#70DDD2"/>
+  <path d="m22 39 8-9 6 4 7-10m-8 0h8v8" fill="none" stroke="#12313C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,5 +1,5 @@
 <template>
-  <section id="history" class="section">
+  <section class="section">
     <div class="section-header">
       <div class="section-tag">
         <div class="section-tag-line"></div>
@@ -9,7 +9,7 @@
       <p class="section-sub">基于真实行情回溯验证，准确与偏差全部透明可查，绝不含糊。</p>
     </div>
 
-    <!-- ============ 双卡片行：环形图 + 时间线 ============ -->
+    <!-- 图表可视化（v2.7.0）：基于已拉取的历史 JSON 聚合，无需后端 -->
     <div v-if="history.length" class="charts-row">
       <!-- 左侧：近 5 个复盘日评级分布环形图（截图风格） -->
       <div class="chart-card chart-pie-hit">
@@ -18,9 +18,9 @@
           <div class="chart-subtitle">{{ windowLabel }}</div>
         </div>
 
-        <div class="donut-chart-wrap">
+        <div v-if="pieTotal > 0" class="donut-chart-wrap">
           <!-- 环形图：粗线条、截图风格 -->
-          <svg class="donut-svg" viewBox="0 0 200 200">
+          <svg class="donut-svg" role="img" :aria-label="`准确命中率 ${accuratePct}%`" viewBox="0 0 200 200">
             <!-- 背景环 -->
             <circle cx="100" cy="100" fill="none" r="70" stroke="rgba(255,255,255,0.08)" stroke-width="24" />
             <!-- 数据段：stroke-dasharray 方式 -->
@@ -55,57 +55,44 @@
             </div>
           </div>
         </div>
+        <!-- 有历史行但窗口内没有可归类的样本：不显示 0.0%，明确告知无样本 -->
+        <EmptyState
+          v-else
+          hint="历史行中没有可归类的命中结果，暂不计算准确命中率。"
+          title="暂无有效复盘日"
+          variant="block"
+        />
       </div>
 
-      <!-- 右侧：最近事件时间线 -->
-      <div class="chart-card chart-timeline">
-        <div class="chart-card-header">
-          <div class="chart-title">未来市场事件</div>
-          <div class="chart-subtitle">未来 5 条重大市场事件</div>
-        </div>
-
-        <div class="timeline-body">
-          <div class="timeline-line"></div>
-          <div
-            v-for="(evt, i) in events.slice(0, 5)"
-            :key="i"
-            class="timeline-item"
-          >
-            <div :style="{ background: timelineDotColor(i) }" class="timeline-dot"></div>
-            <div class="timeline-content">
-              <div class="timeline-date">{{ evt.date }}</div>
-              <div class="timeline-title">{{ evt.title }}</div>
-              <span :style="{ color: timelineTagColor(evt.tag), background: timelineTagBg(evt.tag) }" class="timeline-tag">
-                {{ evt.tag }}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <slot name="timeline" />
     </div>
 
-    <!-- 历史数据不完整提示（v2.4.0）：部分日期请求失败，历史表会缺行 -->
+    <div v-if="history.length" class="charts-row">
+      <SentimentTrendChart :history="history" />
+      <ScoreTrendChart :history="history" />
+    </div>
+
+    <!-- 历史数据不完整提示：部分日期请求失败或缺文件，历史表会缺行 -->
     <div v-if="incomplete" class="data-notice" role="status">
       <div class="data-notice-main">
         <span aria-hidden="true" class="data-notice-icon">!</span>
         <div class="data-notice-text">
           <p class="data-notice-title">历史数据不完整</p>
           <p class="data-notice-desc">
-            有 {{ failedDates.length }} 个日期的数据未能取回，历史表与成功率统计可能偏少。
+            有 {{ failedDates.length }} 个日期的数据未能完整取回，历史表与成功率统计可能偏少。
             <button class="data-notice-toggle" type="button" @click="showFailed = !showFailed">
-              {{ showFailed ? '收起' : '查看受影响日期' }}
+              {{ showFailed ? '收起' : '查看受影响日期与原因' }}
             </button>
           </p>
-          <p v-if="showFailed" class="data-notice-dates">{{ failedDates.join('、') }}</p>
+          <ul v-if="showFailed" class="data-notice-dates">
+            <li v-for="date in failedDates" :key="date">
+              <strong>{{ date }}</strong>：
+              <template v-for="(item, idx) in failuresFor(date)" :key="idx">{{ item }}；</template>
+            </li>
+          </ul>
         </div>
       </div>
       <button class="data-notice-retry" type="button" @click="$emit('retry-history')">重新加载历史</button>
-    </div>
-
-    <!-- 图表可视化（v2.7.0）：基于已拉取的历史 JSON 聚合，无需后端 -->
-    <div v-if="history.length" class="charts-row">
-      <SentimentTrendChart :history="history" />
-      <ScoreTrendChart :history="history" />
     </div>
 
     <RankingHeatmapChart v-if="history.length" :history="history" />
@@ -137,17 +124,21 @@
         <div
           v-for="row in rows"
           :key="row.date"
-          class="table-row table-row-clickable"
-          role="button"
-          tabindex="0"
-          :title="row.fullReport ? '点击查看当日完整盘前计划' : '当日暂无完整报告'"
-          @click="openDoc(row)"
-          @keydown.enter.self="openDoc(row)"
-          @keydown.space.self.prevent="openDoc(row)"
+          :class="['table-row', {'table-row-clickable': row._openable}]"
+          :title="row._openable ? '点击查看当日完整盘前计划' : '当日暂无完整报告'"
         >
-          <span class="table-td table-td-date">{{ row.date }}</span>
-          <span :class="sentimentTextClass(row.sentiment)" class="table-td table-td-sentiment">
-            {{ row.sentimentDetail?.available === false ? '无法判断' : sentimentLabel(row.sentiment) }}
+          <span class="table-td table-td-date">
+            <button
+              v-if="row._openable"
+              :aria-label="`查看 ${row.date} 完整盘前计划`"
+              class="table-row-open"
+              type="button"
+              @click="openDoc(row)"
+            >{{ row.date }}</button>
+            <template v-else>{{ row.date }}</template>
+          </span>
+          <span :class="resentimentClass(row)" class="table-td table-td-sentiment">
+            {{ row._sentiment }}
           </span>
           <span class="table-td table-td-summary">{{ row._summary }}</span>
           <span class="table-td table-td-tags">
@@ -163,7 +154,6 @@
           <span class="table-td table-td-after">
             <template v-if="row._after">{{ row._after }}</template>
             <EmptyState v-else title="—" variant="inline" />
-            <button v-if="row.fullReview" class="cashpro-report-link" type="button" @click.stop="openReview(row)">盘后全文</button>
           </span>
         </div>
       </div>
@@ -173,85 +163,71 @@
       </div>
     </div>
 
-    <EmptyState
-      v-else
-      hint="服务器上还没有可回溯的历史 JSON，等首份历史数据生成后自动出现。"
-      title="暂无可回溯的历史数据"
-      variant="block"
-    />
+    <!-- 无历史行时的空态与失败提示由外层 SectionBoundary 统一负责，这里不重复渲染 -->
   </section>
 </template>
 
 <script setup>
-import {computed, ref} from 'vue'
-import {REVIEW_CATEGORIES, REVIEW_WINDOW, recentReviewDays, sectorMatrix} from '../utils/dataLoader.js'
+import {computed, ref, watch} from 'vue'
+import {sectorPerformance as aggregateSectors} from '../utils/sectors.js'
 import {
   hitResultClass,
   hitResultLabel,
-  normalizeHitResult,
+  hitResultColor, hitStats, REVIEW_CATEGORIES, REVIEW_WINDOW,
   sentimentLabel,
   sentimentTextClass,
-} from '../utils/dataLoader.js'
+} from '../utils/review.js'
 import EmptyState from './EmptyState.vue'
 import SentimentTrendChart from './SentimentTrendChart.vue'
 import ScoreTrendChart from './ScoreTrendChart.vue'
 import RankingHeatmapChart from './RankingHeatmapChart.vue'
 
 const props = defineProps({
-  /* 今日数据可能尚未到达（历史链独立加载），此处允许为 null */
-  data: { type: Object, default: null },
   history: { type: Array, required: true },
-  events: { type: Array, default: () => [] },
   /* 请求失败的历史日期：非空表示本次加载不完整 */
   failedDates: { type: Array, default: () => [] },
+  /* 失败明细：[{date, file: 'morning'|'evening', kind, reason}] */
+  failures: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['open-doc', 'retry-history'])
 
-const sectorPerformance = computed(() => {
-  const byName = new Map()
-  for (const day of props.history) {
-    if (!day.sectorResults?.length) continue
-    const bullish = new Set(day.bullishDirections)
-    const bearish = new Set(day.bearishDirections)
-    for (const row of sectorMatrix(day)) {
-      const direction = row.forecast || (bullish.has(row.name) ? '看涨' : bearish.has(row.name) ? '看跌' : '')
-      if ((direction !== '看涨' && direction !== '看跌') || row.hit === null) continue
-      const item = byName.get(row.name) || { name: row.name, settled: 0, hits: 0 }
-      item.settled += 1
-      if (row.hit) item.hits += 1
-      byName.set(row.name, item)
-    }
-  }
-  return [...byName.values()]
-    .map(item => ({ ...item, rate: Math.round(1000 * item.hits / item.settled) / 10 }))
-    .sort((a, b) => b.settled - a.settled || a.name.localeCompare(b.name, 'zh-CN'))
-})
+const sectorPerformance = computed(() => aggregateSectors(props.history))
 
 const showFailed = ref(false)
 const incomplete = computed(() => props.failedDates.length > 0)
+watch(() => props.failedDates, () => { showFailed.value = false })
 
-/* ── 行点击：展示该行日期当天的盘前计划（fullReport 在加载历史时已随行带入）── */
+/** 某天失败的文件与原因；缺失（索引标记存在但 404/HTML 回退）与坏 JSON/5xx 都列出 */
+function failuresFor(date) {
+  const list = (props.failures || []).filter(item => item.date === date)
+  if (!list.length) return ['文件未能取回']
+  const seen = new Set()
+  const out = []
+  for (const item of list) {
+    const label = `${item.file === 'evening' ? '晚报' : '早报'}：${item.reason}`
+    if (!seen.has(label)) { seen.add(label); out.push(label) }
+  }
+  return out
+}
+
+/* ── 行点击：有完整盘前计划正文的行才提供原生按钮，其余行无按钮语义、不可聚焦 ── */
+function isOpenable(row) {
+  return Boolean(row && typeof row.fullReport === 'string' && row.fullReport.trim() !== '')
+}
 function openDoc(row) {
-  if (!row || !row.fullReport) return
+  if (!isOpenable(row)) return
   emit('open-doc', { rawMarkdown: row.fullReport, date: row.date })
-}
-
-function openReview(row) {
-  emit('open-doc', { rawMarkdown: row.fullReview, date: row.date })
-}
-
-/* ── 配色（截图风格固定配色）────────────────── */
-const COLORS = {
-  '准确命中': '#3A7BD5',  // 主蓝色
-  '小幅偏差': '#D9B44A',  // 金色/黄色
-  '明显偏差': '#5A6C8A'   // 暗灰蓝
 }
 
 /* ── 表格行 ────────────────────────────── */
 const rows = computed(() =>
-  (props.history || []).map(item => ({
+  (props.history || []).filter(item => item && item.date).map(item => ({
     ...item,
+    _openable: isOpenable(item),
+    _sentiment: item.sentimentDetail?.available === false
+      ? '无法判断'
+      : (item.sentiment ? sentimentLabel(item.sentiment) : '—'),
     _summary: (item.summary || '').length > 40
       ? item.summary.slice(0, 40) + '...'
       : (item.summary || ''),
@@ -265,50 +241,40 @@ const rows = computed(() =>
   }))
 )
 
+function resentimentClass(row) {
+  // 无法判断 / 缺失的情绪不再套用"中性"色
+  if (row.sentimentDetail?.available === false || !row.sentiment) return ''
+  return sentimentTextClass(row.sentiment)
+}
+
 /* ═══════════════════════════════════════════
    环形图：近 N 个复盘日评级分布
    分类：准确命中 / 小幅偏差 / 明显偏差
-   窗口选取与导出 Markdown 共用 dataLoader 的 recentReviewDays()，口径一致
+   窗口选取与分类计数和 Markdown 导出共用 review.js 的 hitStats()
+   无有效样本时由 pieTotal === 0 控制显示空态，不显示 0.0%
    ═══════════════════════════════════════════ */
-const CATEGORIES = REVIEW_CATEGORIES
-const recentReviews = computed(() => recentReviewDays(props.history))
-const pieTotal = computed(() => recentReviews.value.length)
+const stats = computed(() => hitStats(props.history))
+const pieTotal = computed(() => stats.value.total)
 
 /* ── 副标题：与环形图同一窗口（最近 N 个有效复盘日）── */
 const windowLabel = computed(() => {
-  const rows = recentReviews.value
+  const rows = stats.value.window
   if (!rows.length) return '暂无有效复盘日'
   return `${rows[rows.length - 1].date} — ${rows[0].date} · 共 ${rows.length} 个复盘日`
 })
 
-// 映射 hitResult → 三分类；统一走 dataLoader 的归一化，
-// 线上真实数据里出现过「对」这种简写，不能只认契约里的三个值
-function mapToCategory(hitResult) {
-  const hit = normalizeHitResult(hitResult)
-  return CATEGORIES.includes(hit) ? hit : '明显偏差'
-}
-
 const pieStats = computed(() => {
-  const counts = {}
-  CATEGORIES.forEach(c => { counts[c] = 0 })
-  recentReviews.value.forEach(row => {
-    const cat = mapToCategory(row.hitResult)
-    if (counts.hasOwnProperty(cat)) counts[cat]++
-  })
-  const total = pieTotal.value || 1
-  return CATEGORIES.map(label => ({
+  const {accurate, partial, deviation, total} = stats.value
+  const counts = [accurate, partial, deviation]
+  return REVIEW_CATEGORIES.map((label, i) => ({
     label,
-    count: counts[label],
-    pct: (counts[label] / total) * 100,
-    color: COLORS[label]
+    count: counts[i],
+    pct: (counts[i] / (total || 1)) * 100,
+    color: hitResultColor(label),
   }))
 })
 
-// 准确命中率（中心展示）
-const accuratePct = computed(() => {
-  const acc = pieStats.value.find(s => s.label === '准确命中')
-  return acc ? acc.pct.toFixed(1) : '0.0'
-})
+const accuratePct = computed(() => stats.value.accuratePct.toFixed(1))
 
 // 环形图 stroke-dasharray 方式：周长 = 2*PI*70 ≈ 440
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * 70
@@ -332,37 +298,32 @@ const donutSegments = computed(() => {
   })
 })
 
-/* ═══════════════════════════════════════════
-   时间线颜色
-   ═══════════════════════════════════════════ */
-const TIMELINE_COLORS = ['#2C63E6', '#C7A86A', '#16B981', '#F2545B', '#40C7DC']
-function timelineDotColor(i) { return TIMELINE_COLORS[i % TIMELINE_COLORS.length] }
-
-const TAG_PALETTE = {
-  '利好': { text: '#16B981', bg: 'rgba(22,185,129,0.12)' },
-  '利空': { text: '#F2545B', bg: 'rgba(242,84,91,0.12)' },
-  '默认': { text: '#7FB0FF', bg: 'rgba(127,176,255,0.10)' }
-}
-function timelineTagColor(tag) {
-  if (tag.includes('利好')) return TAG_PALETTE['利好'].text
-  if (tag.includes('利空')) return TAG_PALETTE['利空'].text
-  return TAG_PALETTE['默认'].text
-}
-function timelineTagBg(tag) {
-  if (tag.includes('利好')) return TAG_PALETTE['利好'].bg
-  if (tag.includes('利空')) return TAG_PALETTE['利空'].bg
-  return TAG_PALETTE['默认'].bg
-}
 </script>
 
 <style scoped>
 .table-row-clickable {
-  cursor: pointer;
   transition: background-color 0.15s ease;
 }
 .table-row-clickable:hover { background-color: rgba(127,176,255,0.06); }
-.table-row-clickable:focus-visible {
-  outline: 2px solid rgba(127,176,255,0.45);
-  outline-offset: -2px;
+/* 日期单元格里的原生按钮：外观沿用表格文字，焦点可见 */
+.table-row-open {
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue-light);
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.table-row-open:hover { color: var(--text-primary); }
+.table-row-open:focus-visible {
+  outline: 2px solid rgba(127,176,255,0.55);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 </style>

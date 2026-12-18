@@ -1,0 +1,208 @@
+/* ═══════════════════════════════════════════════
+   CashPro — 深蓝金融看板
+   基于原始设计色板，优化排版层级与布局
+   ═══════════════════════════════════════════════ */
+
+:root {
+  /* 底色 */
+  --bg-start:     #050B1A;
+  --bg-end:       #0B1A35;
+  --card-bg:      #16243A;
+  --card-alt:     #0F1A2E;
+  --card-border:  #2A3855;
+
+  /* 文字 */
+  --text-primary:   #F2F5FA;
+  --text-secondary: #98A4BA;
+  --text-body:      #D6DDEC;
+  --text-muted:     #6A7892;
+
+  /* 强调色 */
+  --gold:       #C7A86A;
+  --gold-light: #D9C089;
+  --blue:       #2C63E6;
+  --blue-light: #7FB0FF;
+  --red:        #F2545B;
+  --green:      #16B981;
+
+  /* 分隔与装饰 */
+  --divider:        #2A3855;
+  --header-row:     #101F33;
+  --table-stripe:   #0B1626;
+  --footer-bg:      #0A1428;
+  --footer-divider: #1E2B45;
+
+  /* 极光背景 */
+  --aurora-cyan:   rgba(64, 199, 220, 0.70);
+  --aurora-teal:   rgba(45, 180, 200, 0.62);
+  --aurora-blue:   rgba(80, 130, 240, 0.50);
+  --aurora-ribbon: rgba(80, 220, 240, 0.22);
+
+  /* 半径 */
+  --r-sm:   8px;
+  --r-md:   14px;
+  --r-lg:   18px;
+  --r-xl:   24px;
+  --r-full: 9999px;
+}
+
+/* ═══════════════════════════════════════════════
+   Reset & Base
+   ═══════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  --nav-height: 68px;
+  scroll-behavior: smooth;
+  scroll-padding-top: var(--nav-height);
+  overflow-x: hidden;
+  background: linear-gradient(180deg, var(--bg-start) 0%, var(--bg-end) 100%);
+}
+
+body {
+  font-family: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif;
+  color: var(--text-primary);
+  background: transparent;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.6;
+}
+
+/* 极光 + 星空背景 */
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(ellipse 72% 46% at 16% 52%, var(--aurora-teal) 0%, transparent 58%),
+    radial-gradient(ellipse 62% 40% at 70% 26%, var(--aurora-cyan) 0%, transparent 62%),
+    radial-gradient(ellipse 82% 42% at 84% 76%, var(--aurora-blue) 0%, transparent 58%),
+    radial-gradient(ellipse 56% 30% at 28% 88%, var(--aurora-cyan) 0%, transparent 68%),
+    radial-gradient(ellipse 48% 26% at 92% 22%, var(--aurora-teal) 0%, transparent 70%),
+    linear-gradient(118deg, transparent 34%, var(--aurora-ribbon) 50%, transparent 66%),
+    linear-gradient(62deg, transparent 40%, var(--aurora-ribbon) 56%, transparent 72%);
+  /* 性能：整层 blur(34px) 会让浏览器每帧重算整屏模糊。
+     改用 will-change + 独立合成层，并把模糊降到 24px——
+     radial-gradient 本身已是柔和渐变，视觉差异不可辨，GPU 开销显著下降。 */
+  filter: blur(24px);
+  opacity: 1;
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+body::after {
+  content: "";
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 8% 18%, #fff, transparent 60%),
+    radial-gradient(1.4px 1.4px at 22% 42%, rgba(190,235,255,0.95), transparent 60%),
+    radial-gradient(1px 1px at 38% 14%, #fff, transparent 60%),
+    radial-gradient(1.2px 1.2px at 54% 58%, rgba(200,240,255,0.85), transparent 60%),
+    radial-gradient(1px 1px at 68% 26%, #fff, transparent 60%),
+    radial-gradient(1.5px 1.5px at 82% 68%, rgba(170,220,255,0.8), transparent 60%),
+    radial-gradient(1px 1px at 12% 78%, rgba(220,250,255,0.9), transparent 60%),
+    radial-gradient(1.3px 1.3px at 46% 84%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 6% 52%, rgba(180,225,255,0.7), transparent 60%),
+    radial-gradient(1.4px 1.4px at 66% 88%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 34% 30%, rgba(170,220,255,0.75), transparent 60%),
+    radial-gradient(1.8px 1.8px at 90% 44%, rgba(230,250,255,0.9), transparent 60%),
+    radial-gradient(1px 1px at 20% 94%, rgba(200,240,255,0.8), transparent 60%),
+    radial-gradient(1.2px 1.2px at 58% 44%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 76% 12%, rgba(190,235,255,0.7), transparent 60%),
+    radial-gradient(1.5px 1.5px at 42% 68%, rgba(210,245,255,0.85), transparent 60%),
+    radial-gradient(1px 1px at 28% 6%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 94% 82%, rgba(180,230,255,0.75), transparent 60%),
+    radial-gradient(1px 1px at 3% 30%, rgba(200,240,255,0.8), transparent 60%),
+    radial-gradient(1.6px 1.6px at 48% 8%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 60% 18%, rgba(170,220,255,0.7), transparent 60%),
+    radial-gradient(1.2px 1.2px at 14% 60%, rgba(220,250,255,0.85), transparent 60%),
+    radial-gradient(1px 1px at 84% 50%, #fff, transparent 60%),
+    radial-gradient(1.5px 1.5px at 36% 72%, rgba(190,235,255,0.8), transparent 60%);
+  opacity: 0.55;
+  /* 星点层是静态的，提升为独立合成层后滚动时不再重绘 */
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+#app { width: 100%; min-height: 100vh; }
+.page { display: flex; flex-direction: column; }
+
+/* ═══════════════════════════════════════════════
+   Section
+   ═══════════════════════════════════════════════ */
+.section {
+  position: relative;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 64px clamp(20px, 5vw, 80px);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow: hidden;
+}
+
+.section-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 680px;
+}
+
+.section-tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-tag-line {
+  width: 28px; height: 2px;
+  background: var(--gold);
+  flex-shrink: 0;
+}
+
+.section-tag-label {
+  font-size: 13px; font-weight: 600;
+  color: var(--gold);
+}
+
+.section-title {
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.section-sub {
+  font-size: 15px; font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+/* ═══════════════════════════════════════════════
+   Card
+   ═══════════════════════════════════════════════ */
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-lg);
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 微光渐变 */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0; pointer-events: none; z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(100,160,220,0.04) 0%, transparent 50%, rgba(100,160,220,0.02) 100%);
+}
+
+.card > * { position: relative; z-index: 1; }

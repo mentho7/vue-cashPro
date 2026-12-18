@@ -1,0 +1,144 @@
+/* ═══════════════════════════════════════════════
+   Footer
+   ═══════════════════════════════════════════════ */
+.footer {
+  width: 100%;
+  max-width: 1200px; margin: 0 auto;
+  padding: 36px clamp(20px, 5vw, 80px) 24px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+
+.footer-top {
+  display: flex; align-items: center; justify-content: center;
+}
+
+.footer-brand {
+  display: flex; align-items: center; gap: 10px;
+}
+
+.footer-brand-icon { width: 24px; height: 24px; }
+
+.footer-brand-text {
+  font-size: 16px; font-weight: 700;
+  color: var(--text-primary);
+}
+
+.footer-bottom {
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.footer-text {
+  font-size: 12px; color: var(--text-muted);
+}
+
+/* ═══════════════════════════════════════════════
+   Loading / Error
+   ═══════════════════════════════════════════════ */
+.loading-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px;
+  min-height: 100vh;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.loading-spinner {
+  width: 32px; height: 32px;
+  border: 2px solid var(--card-border);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-error { color: var(--red); }
+
+/* ═══════════════════════════════════════════════
+   Mobile Nav Toggle
+   ═══════════════════════════════════════════════ */
+.nav-toggle {
+  display: none;
+  flex-direction: column; justify-content: center; align-items: center;
+  gap: 5px;
+  width: 42px; height: 42px; padding: 0;
+  background: transparent;
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.nav-toggle-bar {
+  display: block;
+  width: 20px; height: 2px;
+  background: var(--text-primary);
+  border-radius: 2px;
+  transition: transform 0.2s, opacity 0.2s;
+}
+
+.nav-toggle.open .nav-toggle-bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.nav-toggle.open .nav-toggle-bar:nth-child(2) { opacity: 0; }
+.nav-toggle.open .nav-toggle-bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+.card-clickable {
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  position: relative;
+}
+
+.card-clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+  border-color: rgba(44,99,230,0.35);
+}
+
+.card-click-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.card-clickable:hover .card-click-hint {
+  opacity: 1;
+  color: var(--blue-light);
+}
+
+.hint-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* 看板区块锚点：ID 始终挂在外层包裹上（加载/空态/错误态都存在），
+   内层真实组件不再重复带 ID；上下内边距由内层 .section 负责，这里只提供焦点样式 */
+.dashboard-anchor {
+  outline: none;
+}
+
+.dashboard-refresh {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px clamp(20px, 5vw, 80px) 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboard-refresh button:disabled { opacity: 0.65; cursor: wait; }
+.dashboard-refresh-note { color: var(--text-secondary); font-size: 13px; }
+.dashboard-timeline.section { padding-top: 0; }
+.dashboard-anchor:focus-visible {
+  outline: 2px solid rgba(127,176,255,0.45);
+  outline-offset: 2px;
+  border-radius: var(--r-lg);
+}

@@ -22,10 +22,10 @@
       variant="block"
     />
 
-    <!-- 图表库加载失败：降级到表格/文字，功能不丢 -->
+    <!-- 绘制失败或图表库加载失败：降级提示，数据本身不受影响 -->
     <EmptyState
       v-else-if="state === 'error'"
-      hint="图表组件未能加载，请检查网络后重试。数据本身不受影响。"
+      hint="图表暂时无法绘制或组件未能加载，请检查网络后重试。数据本身不受影响。"
       title="图表暂时无法显示"
       tone="warn"
       variant="block"
@@ -46,7 +46,10 @@ const props = defineProps({
   hasData: { type: Boolean, default: true },
   emptyTitle: { type: String, default: '暂无图表数据' },
   emptyHint: { type: String, default: '需要至少 2 个交易日的数据才能绘制趋势。' },
-  /** 生成 ECharts option 的纯函数：(echarts) => option */
+  /**
+   * 生成 ECharts option 的纯函数：(echarts) => option。
+   * 必须读取响应式数据，ChartCard 才能感知同长度序列的原位替换并重绘。
+   */
   buildOption: { type: Function, required: true },
 })
 
@@ -57,6 +60,8 @@ const echartsRef = shallowRef(null)
 
 let resizeObserver = null
 let disposed = false
+/** 每次数据/状态变化递增；异步步骤结束后只有最新版本可以写图表与状态 */
+let renderVersion = 0
 
 /* ECharts 懒加载：拆成独立 chunk，首屏不下载图表库 */
 let echartsPromise = null
@@ -73,6 +78,7 @@ function ensureEcharts() {
 }
 
 async function render() {
+  const version = ++renderVersion
   if (disposed) return
 
   if (!props.hasData) {
@@ -87,24 +93,33 @@ async function render() {
     echarts = await ensureEcharts()
   } catch (err) {
     console.error('[CashPro] 图表库加载失败:', err)
-    state.value = 'error'
+    if (version === renderVersion && !disposed) state.value = 'error'
     return
   }
-  if (disposed) return
+  // 加载图表库期间数据可能已被清空或更新：过期任务不再继续
+  if (disposed || version !== renderVersion) return
+  if (!props.hasData) {
+    state.value = 'empty'
+    return
+  }
 
   echartsRef.value = echarts
   state.value = 'ready'
 
   // 等 v-show 生效后再初始化，容器才有尺寸
   await new Promise(r => requestAnimationFrame(r))
-  if (disposed || !hostEl.value) return
-
-  if (!chart.value) {
-    chart.value = echarts.init(hostEl.value, null, {renderer: 'canvas'})
-    observeResize()
+  if (disposed || version !== renderVersion) return
+  if (!props.hasData) {
+    state.value = 'empty'
+    return
   }
+  if (!hostEl.value) return
 
   try {
+    if (!chart.value) {
+      chart.value = echarts.init(hostEl.value, null, {renderer: 'canvas'})
+      observeResize()
+    }
     chart.value.setOption(props.buildOption(echarts), true)
   } catch (err) {
     console.error('[CashPro] 图表配置错误:', err)
@@ -115,6 +130,7 @@ async function render() {
 function observeResize() {
   if (!hostEl.value || typeof ResizeObserver === 'undefined') return
   resizeObserver = new ResizeObserver(() => {
+    // 空态期间容器隐藏，恢复可见时补一次尺寸同步
     chart.value?.resize()
   })
   resizeObserver.observe(hostEl.value)
@@ -122,14 +138,21 @@ function observeResize() {
 
 onMounted(render)
 
+// buildOption 在模板里传的是普通函数引用：这里在每次渲染后以追踪模式调用它，
+// 函数内部读取的响应式依赖（history/latest）都会成为本 watcher 的依赖，
+// 因此新版数据替换成同长度的新序列（含快速清空）都会触发重绘。
+// 用 post 队列等数据已提交、图表库已加载后再读 option。
 watch(
-  () => [props.hasData, props.buildOption],
-  () => { render() }
+  () => props.buildOption(null),
+  () => { render() },
+  {flush: 'post'}
 )
 
 onBeforeUnmount(() => {
   disposed = true
+  renderVersion++
   resizeObserver?.disconnect()
+  resizeObserver = null
   chart.value?.dispose()
   chart.value = null
 })

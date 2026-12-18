@@ -1,0 +1,304 @@
+/* ═══════════════════════════════════════════════
+   Charts Row (dual chart card)
+   ═══════════════════════════════════════════════ */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+/* ═══════════════════════════════════════════════
+   Chart Card (deep blue card style)
+   ═══════════════════════════════════════════════ */
+.chart-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-lg);
+  padding: 28px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+
+.chart-card-header {
+  margin-bottom: 20px;
+}
+
+.chart-title {
+  font-size: 15px; font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+  letter-spacing: -0.2px;
+}
+
+.chart-subtitle {
+  font-size: 12px; color: var(--text-muted);
+}
+
+/* ── 环形图 ──────────────────────────── */
+.echarts-host {
+  width: 100%;
+  min-width: 0;
+}
+
+.chart-echarts .empty-state {
+  margin: 0;
+}
+
+.echarts-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.echarts-loading {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--card-border);
+  border-top-color: var(--blue-light);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+.donut-chart-wrap {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  flex-wrap: wrap;
+}
+
+.donut-svg {
+  width: 200px;
+  height: 200px;
+  flex-shrink: 0;
+}
+
+.donut-segment {
+  transition: opacity 0.2s;
+  cursor: pointer;
+}
+
+.donut-segment:hover {
+  opacity: 0.8;
+}
+
+/* 图例 */
+.chart-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-width: 160px;
+}
+
+.chart-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px; color: var(--text-secondary);
+}
+
+.chart-legend-dot {
+  width: 10px; height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.chart-legend-name {
+  color: var(--text-body);
+  font-weight: 500;
+  min-width: 64px;
+}
+
+.chart-legend-val {
+  color: var(--text-muted);
+  margin-left: auto;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+/* ═══════════════════════════════════════════════
+   Timeline
+   ═══════════════════════════════════════════════ */
+.timeline-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-left: 4px;
+}
+
+.timeline-line {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(199,168,106,0.35) 0%, rgba(199,168,106,0.12) 100%);
+}
+
+.timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 0;
+  position: relative;
+}
+
+.timeline-item:first-child { padding-top: 0; }
+.timeline-item:last-child { padding-bottom: 0; }
+
+.timeline-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 5px;
+  box-shadow: 0 0 8px rgba(0,0,0,0.3);
+  position: relative;
+  z-index: 1;
+}
+
+.timeline-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.timeline-date {
+  font-size: 11px; font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.timeline-title {
+  font-size: 13px; font-weight: 500;
+  color: var(--text-body);
+  line-height: 1.5;
+}
+
+.timeline-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-top: 4px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* ═══════════════════════════════════════════════
+   History Table
+   ═══════════════════════════════════════════════ */
+.table-shell {
+  /* 列宽：日期/情绪/命中固定，摘要与盘后总结弹性，利好/利空按内容自适应 */
+  --table-cols: 110px 80px minmax(180px, 1.2fr) minmax(120px, 1fr) minmax(120px, 1fr) 90px minmax(160px, 1fr);
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-lg);
+  background: var(--card-alt);
+  overflow-x: auto;
+  position: relative;
+}
+
+.table-head {
+  display: grid;
+  grid-template-columns: var(--table-cols);
+  padding: 14px 28px;
+  background: var(--header-row);
+}
+
+.table-th {
+  font-size: 12px; font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+}
+
+.table-body { min-width: 0; }
+
+.table-row {
+  display: grid;
+  grid-template-columns: var(--table-cols);
+  padding: 14px 28px;
+  transition: background 0.2s;
+}
+
+.table-row:hover { background: rgba(44,99,230,0.06); }
+
+.table-td {
+  font-size: 13px; font-weight: 400;
+  color: var(--text-body);
+  line-height: 1.5;
+  display: flex; align-items: center;
+  padding: 0 4px;
+}
+
+.table-td-date {
+  font-size: 13px; font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-td-sentiment {
+  font-size: 13px; font-weight: 600;
+}
+
+.table-td-sentiment.bullish-text { color: var(--red); }
+.table-td-sentiment.bearish-text { color: var(--green); }
+.table-td-sentiment.neutral-text { color: var(--gold); }
+
+.table-td-summary {
+  font-size: 13px; color: var(--text-secondary);
+  line-height: 1.5;
+  align-items: flex-start;
+  padding-top: 2px;
+}
+
+.table-td-tags {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  align-items: flex-start;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.table-tag-inline {
+  display: inline-flex; align-items: center;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: var(--r-full);
+  font-size: 11px; font-weight: 500;
+  border: 1px solid;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+/* 命中结果 */
+.table-td-hit {
+  font-size: 13px; font-weight: 700;
+}
+
+.hit-yes { color: #3A7BD5; }
+.hit-no { color: var(--text-muted); }
+.hit-partial { color: #D9B44A; }
+.hit-deviation { color: #5A6C8A; }
+
+/* 盘后总结 */
+.table-td-after {
+  font-size: 13px; color: var(--text-secondary);
+  line-height: 1.5;
+  align-items: flex-start;
+  padding-top: 2px;
+}
+
+.table-footer {
+  padding: 14px 28px;
+  font-size: 12px; color: var(--text-muted);
+}

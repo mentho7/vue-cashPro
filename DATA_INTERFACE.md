@@ -6,6 +6,12 @@
 
 ---
 
+## v5.3 当日主线与评级
+
+晨报 meta.version 为 cashpro-morning-v5.3。bullishDirections 和 bearishDirections 分别给出 0–5 个互斥的大方向，按影响降序。交易观点和导出最多显示每侧 5 项，历史表摘要取每侧前 3 项。板块级预测由 sectorForecast 提供，晚盘按逐板块方向结算。ranking 按当日证据排序，允许重大新增消息直接支持 S/A。
+
+旧版行业列表按同一主题内看涨数减看跌数、再除以主题成员数归纳强弱，净值相同的方向按净数量排序。平衡主题和综合行业略去。历史统计保留原始行业名单作为旧数据回退依据。
+
 ## v5.2 新增字段
 
 旧 JSON 继续使用原路径和原有字段。新增字段缺失时隐藏相应卡片或详情，历史趋势沿用旧值。早晚报齐备的日期才进入历史。新增字段的完整生成与校验规则见 v5.2 早盘及晚盘提示词。
@@ -37,13 +43,17 @@
 
 - 路径前缀可被 `VITE_DATA_BASE` 覆盖（`DATA_BASE = import.meta.env.VITE_DATA_BASE || ''`）。
 - **日期来源**：前端对 `manifest.json` 发 `HEAD` 请求，取响应头 `Date`，按 `Asia/Shanghai` 转成 `YYYY-MM-DD` 作为「今天」，再用它拼今日文件名与页面标题。客户端时钟不参与。
-- **404 与非 JSON 等价**：静态托管常把 404 回退成 `index.html`（200 + HTML），前端会 `JSON.parse` 失败并按「文件不存在」处理，返回 `null`。所以**文件不存在时不需要特殊处理，只要别返回半截 JSON**。
-- 5xx 与网络失败会重试一次，仍失败则该区块报错并显示「重新加载」按钮。
-- 今日两份都缺失 → 今日区块进入「尚未生成」空态（不是错误）。
+- **真实 404 与站点 HTML 回退 = 文件不存在**：静态托管常把 404 回退成 `index.html`（200 + HTML），前端识别为 `htmlFallback`，与 HTTP 404 一样按「文件不存在」处理。**截断/损坏的 JSON 不再当 404**：它被记为 `invalidJson`，重试一次后仍失败则作为该文件的错误上报（带日期与原因），其他日期照常显示。
+- **请求时限**：HEAD 取日期与 GET 读文件（含读取响应正文）都受超时约束，默认 15s（HEAD 为 5s），超时与其他可重试错误（网络、5xx、截断 JSON）共重试一次；真实 404 / HTML 回退不重试。所有数据请求使用 `cache: 'no-store'`，重试或手动重试都会向服务器确认最新内容。
+- 今日两侧分别判定：404/HTML 回退为「尚未生成」，5xx/网络/坏 JSON 为「加载失败」。只有**一侧**可用时，仅对应区块就绪：早报决定交易观点、评级、矩阵的盘前部分；晚报决定复盘与矩阵的尾盘结果。缺失的一侧不显示默认情绪、推测方向或 0 分，其正文入口禁用。两份都不可用且都是缺失 → 今日区进入「尚未生成」空态；任一侧是加载失败 → 错误态。
+- **历史失败明细**：`loadHistory` 返回 `failedDates` 与 `failures[{date, file, kind, reason}]`。索引标记存在但文件 404/HTML 回退记为 `missing`（原因：索引标记存在但文件缺失）；坏 JSON/5xx/超时记为 `error`。盲扫时 404/HTML 回退是休市日常态，不算失败；盲扫遇到坏 JSON/5xx 才记为失败。`singleSidedDates` 列出仅有单边且无失败的历史日期。失败日期列表在历史区块内展开可见；全部失败抛「历史数据加载失败」；确实无报则空态无告警。
+- **索引**：`dates` 为空对象是合法索引（表示暂无任何报告），此时不发任何日期文件请求；只有索引缺失/HTML 回退/结构非法（如所有条目都不合法）才回退 30 天盲扫。盲扫同时在途的文件请求不超过 6 个（每天 2 个文件，按天并发 3），结果仍按新→旧排序。
+- **今日链与历史链互不阻塞**：历史链先发索引与日期请求，不被今日晚报阻塞；今日晚报到达后事件按「今日优先、否则回退历史上最新一份有有效事件的晚报」重算。
+- **时间线事件**：先逐项校验再选来源。非对象/空对象/无有效标题或正文、字段类型不对的项被丢弃并在 `eventMeta.dropped` 记录数量；今日 `events` 清洗后为空再看旧键 `marketEvents`，仍为空才回退历史晚报。对象 `tag` 非字符串按缺省 `市场事件`。前端只展示按事件日期升序的前 5 条；事件未自带 `date` 时沿用来源晚报日期并标注「日期未注明」；仅当 5 条都带日期且不早于今天时才命名为「未来市场事件」，否则为「近期市场事件」。
 
 ### 今日链与历史链
 
-- **今日链**：`HEAD manifest` 取日期 → 并行拉今日 morning + evening（2 个请求）→ 合并成 `latest`。
+- **今日链**：`HEAD manifest` 取日期 → 并行拉今日 morning + evening（2 个请求）→ 合并成 `latest`（含 `hasMorning` / `hasEvening` 标志）。同一轮只发一次 HEAD；页面恢复可见或从首页返回时重新校准，跨日则换代清空并丢弃旧响应，同日只校准不重拉；手动清缓存不丢已确认的服务器日期。
 - **历史链**：独立加载，不阻塞首屏。有 manifest 时只请求索引里标记存在的文件（1 + 2N 个请求）；无 manifest 时盲扫过去 30 天。
 - **历史行只在 morning 与 evening 同时存在时才出现**（`buildHistory` 里 `filter(d => d.morning && d.evening)`）。只上传 morning 的日期不会进历史表，也不会进图表。
 
@@ -71,7 +81,7 @@
 | `dates[*].evening` | boolean | ✅ | 同上 |
 
 - 键不是 `YYYY-MM-DD` 的条目被丢弃；`morning` 与 `evening` 都为假的条目也被丢弃。
-- 全部条目被丢弃或 `dates` 不是对象 → 视为「无索引」，回退盲扫。
+- `dates` 是空对象 → **有效空索引**，不请求任何日期文件；`dates` 不是对象，或原本有条目但全部被丢弃 → 视为「无效索引」，回退盲扫。
 - 仓库自带生成器：`node scripts/gen-manifest.js [数据根目录]`，扫目录写 `manifest.json`（临时文件 + 原子替换）。**每次增删数据文件后都要重跑**，否则历史链会按旧索引请求。
 
 ---
@@ -148,14 +158,14 @@
 |---|---|---|---|
 | `date` | string | ⬜ | `YYYY-MM-DD`。前端用它作为事件的兜底日期 |
 | `hitResult` | string | ✅ | 命中结论，见 §6.3。**会先归一化**，`"对"`/`"命中"` 等简写也认 |
-| `score` | number | ⬜ | 0–100。**必须是 JSON 数字**，`"88"` 字符串会被判为无效 |
-| `scoreDetail` | object | ⬜ | 见 §4.3。必须是非数组对象 |
+| `score` | number | ⬜ | 0–100。**必须是 JSON 数字且落在 0–100 内**；`"88"`、负数、`105` 等越界值按缺值处理（回退到按命中折算，若也无命中则无评分） |
+| `scoreDetail` | object | ⬜ | 见 §4.3。必须是非数组对象；各分项为 0–100 的有限数，越界或非数字的单项按缺值显示 `—` |
 | `afterHoursSummary` | string | ✅ | 盘后总结。出现在「综合要点提炼」与历史表（截 40 字） |
 | `sectorResults` | array | ⬜ | 全板块尾盘结果，见 §4.2 |
 | `events` | array | ⬜ | 市场事件，见 §4.4。**优先读这个键** |
-| `marketEvents` | array | ⬜ | 同上，旧键名。`events` 存在时被忽略 |
+| `marketEvents` | array | ⬜ | 旧键名。`events` 清洗后仍有有效项时被忽略；`events` 缺失、为空或全部无效时回退读它 |
 
-> `score` / `scoreDetail` 缺失时，前端按 `hitResult` 折算（准确命中 100 / 小幅偏差 60 / 明显偏差 20），并在 UI 上标注「按命中结果折算的参考评分」。
+> `score` / `scoreDetail` 缺失、越界或非数字时，前端按 `hitResult` 折算（准确命中 100 / 小幅偏差 60 / 明显偏差 20），并在 UI 上标注「按命中结果折算的参考评分」。
 
 ### 4.2 `sectorResults[]`（全板块尾盘结果）
 
@@ -172,7 +182,7 @@
 ]
 ```
 
-推算规则（`resolveHit`）：看涨 → `closeChange > 0`；看跌 → `< 0`；震荡 → `|closeChange| ≤ 1`；弃权或 `closeChange` 缺失 → 不判定（显示 `—`）。
+推算规则（`resolveHit`）：看涨 → `closeChange > 0`；看跌 → `< 0`；震荡 → `|closeChange| ≤ 1`；弃权、未知方向或 `closeChange` 缺失 → 不判定（显示 `—`）。弃权带显式 `hit` 时尊重数据侧结论（记为已结算）。
 显式 `hit` 优先级最高，接受 `true/false` 与 `"命中"/"未命中"/"是"/"否"/"对"/"错"/"true"/"false"/"yes"/"no"`（大小写不敏感）。
 
 ### 4.3 `scoreDetail`
@@ -195,9 +205,9 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `date` | string | ⬜ | 事件自身日期（通常是未来日期）。**必须给**，否则退化成文件日期，5 条事件会压成同一天 |
-| `title` | string | ✅ | 事件一句话描述 |
-| `tag` | string | ⬜ | 影响标签，缺省 `"市场事件"`。**含「利好」显示绿、含「利空」显示红**，其余为蓝色 |
+| `date` | string | ⬜ | 事件自身日期 `YYYY-MM-DD`（通常是未来日期）。**必须给**；缺失时沿用来源晚报文件日期，前端标注「日期未注明（来源 日期）」而不冒充未来事件 |
+| `title` | string | ✅ | 事件一句话描述（非字符串或空串的项视为无效并被丢弃） |
+| `tag` | string | ⬜ | 影响标签，缺省或非字符串时用 `"市场事件"`。**含「利好」显示绿、含「利空」显示红**，其余为蓝色 |
 
 **② v4 结构**
 
@@ -211,8 +221,9 @@
 
 **③ 纯字符串**：用正则从文本里抠 `利好/利空`、板块名、冒号后正文。
 
-- 时间线只展示前 5 条（`events.slice(0, 5)`），按数组顺序，前端不排序、不去重。
-- 取数来源：今日 evening 有事件就用今日；没有则回退到近 30 天里**最新一份有事件的 evening**。所以盘前时段（今日 evening 还没生成）时间线显示的是上一个交易日的事件。
+- 时间线只展示前 5 条，**按事件日期升序排序**（同一日期保持原顺序）；无效项先被丢弃并计入 `eventMeta.dropped`，不参与展示。
+- 取数来源：先清洗今日 evening 的 `events`（为空/全无效再看 `marketEvents`），有有效事件就用今日；没有则回退到近 30 天里**最新一份有有效事件的 evening**。所以盘前时段（今日 evening 还没生成）时间线显示的是上一个交易日的事件。
+- 标题：5 条都带日期且不早于今天时显示「未来市场事件」；否则显示「近期市场事件」，不把昨日或已过期事件称作未来。
 
 ---
 
@@ -224,15 +235,16 @@
 |---|---|---|
 | `date` | **服务器日期**（不是文件里的 `date`） | 所有区块标题 |
 | `summary` | morning.summary | PredictionCard、DailyReview、导出 |
-| `sentiment` | morning.sentiment（缺省 `"中性"`） | PredictionCard、历史表、情绪趋势图 |
+| `sentiment` | morning.sentiment（早报已到达但没给情绪时沿用旧缺省 `"中性"`；早报整体缺失时为空串，不显示推测值） | PredictionCard、历史表、情绪趋势图 |
 | `bullishDirections` | morning.bullishDirections | PredictionCard、历史表、导出 |
 | `bearishDirections` | morning.bearishDirections | PredictionCard、历史表、导出 |
 | `ranking` | morning.ranking | RankingCard、评级热力图、导出 |
 | `sectorForecast` | morning.sectorForecast | SectorForecastTable |
 | `sectorResults` | evening.sectorResults | SectorForecastTable |
-| `hitResult` | evening.hitResult | DailyReview、历史表、评分折算、导出 |
-| `score` | evening.score（必须是有限数字，否则 `null`） | ScoreCard、评分趋势图 |
-| `scoreDetail` | evening.scoreDetail（必须是对象，否则 `null`） | ScoreCard 分项 |
+| `hasMorning` / `hasEvening` | 该侧报告是否实际到达且含内容（不靠推断） | App 的区块空态、正文入口可用性 |
+| `hitResult` | evening.hitResult | DailyReview（图标与文案先归一化）、历史表、评分折算、导出 |
+| `score` | evening.score（必须是 0–100 的有限数字，否则 `null`；卡片与趋势都再经 `validScore` 校验） | ScoreCard、评分趋势图 |
+| `scoreDetail` | evening.scoreDetail（必须是对象，否则 `null`；分项越界按缺值 `—`） | ScoreCard 分项 |
 | `afterHoursSummary` | evening.afterHoursSummary | DailyReview、历史表、导出 |
 | `fullReport` | morning.fullReport | DocModal 弹窗、Markdown 下载 |
 
@@ -267,7 +279,7 @@
 | 震荡 | `震荡` `平` `中性` `flat` `neutral` |
 | 弃权 | `弃权` `不评级` `abstain` |
 
-无法识别的值会原样渲染成胶囊（配色走「震荡」），不计入「已出预判」，也不算弃权。建议只用上表左列的中文值。
+无法识别的值（如「待定」）归一化为空串：不渲染方向胶囊、不计入「已出预判」，也不结算（即使有尾盘结果或显式 hit）。**预判数**只数归一化为 看涨/看跌/震荡 的板块；**已结算数**数有命中结论的板块（含弃权带显式 `hit` 的）与可推算的板块；**命中率 = 命中 ÷ 已结算**，矩阵口径含震荡；只计看涨、看跌的小计另由 `sectorMatrixStats().directions` 给出，与晚报 `hitStatistics` 的 `hitCount/predictedCount` 逐日对齐。
 
 ### 6.3 `hitResult`
 
@@ -277,8 +289,8 @@
 | `小幅偏差` | `小幅偏差` `部分命中` `部分` `偏差` | 60 | 金 `#D9B44A` |
 | `明显偏差` | `明显偏差` `错` `错误` `未命中` | 20 | 灰 `#5A6C8A` |
 
-- 空值 → 显示 `—`，且**环形图会把这条算进「明显偏差」**（`mapToCategory` 的兜底），所以历史数据里 `hitResult` 别留空。
-- 环形图分母是 `history.length`，不是有结论的条数。
+- 空值或无法归类的值 → 表格显示 `—`，**不计入环形图任何一档**。环形图样本 = 最近 5 个可归类复盘日（`recentReviewDays/hitStats`），分母是有效样本数而不是 `history.length`。
+- 窗口内没有可归类样本时，环形图位置显示空态「暂无有效复盘日」，不显示 0.0%；有样本且全部归为明显偏差时才显示 0.0%。
 
 ### 6.4 评分等级
 
@@ -320,8 +332,8 @@
   "date": "2026-12-15",
   "summary": "……",
   "sentiment": "中性",
-  "bullishDirections": ["旅游及酒店", "白色家电"],
-  "bearishDirections": ["光伏设备"],
+  "bullishDirections": ["文旅服务", "家居家电"],
+  "bearishDirections": ["新能源"],
   "ranking": { "s": [], "a": [], "b": ["旅游及酒店"], "c": [], "d": [] },
   "sectorForecast": [
     { "sector": "旅游及酒店", "prevChange": 1.44, "forecast": "看涨", "reason": "五日涨幅 9.5%，资金持续流入" },

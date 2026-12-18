@@ -14,7 +14,7 @@
 import {computed} from 'vue'
 import ChartCard from './ChartCard.vue'
 import {CHART_COLORS, baseAxisStyle, baseTooltipStyle, verticalGradient} from '../utils/chartTheme.js'
-import {sentimentTrend} from '../utils/dataLoader.js'
+import {sentimentTrend} from '../utils/review.js'
 
 const props = defineProps({
   history: { type: Array, default: () => [] },

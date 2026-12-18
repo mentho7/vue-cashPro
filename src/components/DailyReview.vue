@@ -1,5 +1,5 @@
 <template>
-  <section id="review" class="section">
+  <section class="section">
     <div class="section-header">
       <div class="section-tag">
         <div class="section-tag-line"></div>
@@ -26,7 +26,7 @@
         <div class="review-card-triple-icon icon-blue">走势</div>
         <h3 class="review-card-triple-title">市场走势回顾</h3>
         <p v-if="(data.marketReview || data.afterHoursSummary)" class="review-card-triple-text">{{ (data.marketReview || data.afterHoursSummary) }}</p>
-        <EmptyState v-else hint="今日盘后数据尚未更新" title="暂无走势回顾" variant="block" />
+        <EmptyState v-else :hint="sideEmptyHint" title="暂无走势回顾" variant="block" />
       </div>
 
       <div class="review-card-triple">
@@ -40,7 +40,7 @@
           </div>
           <p class="review-card-triple-text">{{ data.predictionReview || hitResultDescription(data.hitResult) }}</p>
         </template>
-        <EmptyState v-else hint="盘后数据尚未更新" title="暂无命中结果" variant="block" />
+        <EmptyState v-else :hint="sideEmptyHint" title="暂无命中结果" variant="block" />
       </div>
 
       <div class="review-card-triple">
@@ -48,18 +48,28 @@
         <div class="review-card-triple-icon icon-green">综合</div>
         <h3 class="review-card-triple-title">综合要点提炼</h3>
         <p v-if="data.afterHoursSummary" class="review-card-triple-text">{{ data.afterHoursSummary }}</p>
-        <EmptyState v-else hint="盘后数据尚未更新" title="暂无综合要点" variant="block" />
+        <EmptyState v-else :hint="sideEmptyHint" title="暂无综合要点" variant="block" />
       </div>
     </div>
 
-    <!-- 复盘量化评分（v2.9.0）：显式 score 优先，缺失时按命中结果折算 -->
+    <!-- 方向命中统计：口径来自晚报 hitStatistics，只计看涨/看跌 -->
     <div v-if="hitRows.length" class="cashpro-data-grid" aria-label="方向命中统计">
       <div v-for="row in hitRows" :key="row.label" class="card cashpro-data-item">
         <strong>{{ row.label }}</strong>
         <span>{{ row.hit }}/{{ row.total }} · {{ percent(row.rate) }}</span>
       </div>
     </div>
-    <button v-if="data.fullReview" class="cashpro-report-link" type="button" @click="$emit('open-review')">查看完整盘后复盘</button>
+    <p v-if="hitRows.length" class="review-stats-source">
+      方向命中统计来自晚报 hitStatistics，只计看涨、看跌方向，不含震荡与弃权；与板块预判矩阵的结算口径不同。
+    </p>
+    <button
+      v-if="data.fullReview"
+      :disabled="!reviewOpenable"
+      :title="reviewOpenable ? '' : '盘后复盘正文尚未就绪'"
+      class="cashpro-report-link"
+      type="button"
+      @click="$emit('open-review')"
+    >查看完整盘后复盘</button>
     <ReportMetadata :meta="data.eveningMeta" :reference="data.morningReference" />
     <ScoreCard :data="data" :history="history" />
   </section>
@@ -68,24 +78,30 @@
 <script setup>
 import {computed} from 'vue'
 import ReportMetadata from './ReportMetadata.vue'
-import {hitResultClass, hitResultDescription, hitResultLabel} from '../utils/dataLoader.js'
+import {hitIcon, hitResultClass, hitResultDescription, hitResultLabel} from '../utils/review.js'
 import EmptyState from './EmptyState.vue'
 import ScoreCard from './ScoreCard.vue'
 
 const props = defineProps({
   data: { type: Object, required: true },
   history: { type: Array, default: () => [] },
+  /* 是否有可打开的盘后复盘正文（由页面按晚报到达 + fullReview 非空计算） */
+  entryEnabled: { type: Boolean, default: false },
 })
-
-function hitIcon(r) {
-  const m = { '准确命中': '✓', '小幅偏差': '≈', '明显偏差': '✗' }
-  return m[r] || '—'
-}
 
 defineEmits(['open-review'])
 
+const reviewOpenable = computed(() => props.entryEnabled && typeof props.data.fullReview === 'string' && props.data.fullReview.trim() !== '')
+/* 晚报缺失时三个小卡的空态提示改为"晚报尚未生成"，不显示"请检查"类推测 */
+const sideEmptyHint = computed(() => props.data.hasEvening === false
+  ? '今日晚报（evening）暂未就绪'
+  : '今日晚报未提供该项内容')
+
 const market = computed(() => props.data.marketOverview || {})
-const indices = computed(() => Array.isArray(market.value.indices) ? market.value.indices.filter(index => index?.name) : [])
+const indices = computed(() => {
+  if (!Array.isArray(market.value.indices)) return []
+  return market.value.indices.filter(index => index?.name && index.name.trim() !== '深证成指')
+})
 const marketMetrics = computed(() => [
   { label: '沪深成交额', value: market.value.turnoverYi, unit: '亿元' },
   { label: '成交额较前一日', value: market.value.turnoverChangePct, unit: '%' },

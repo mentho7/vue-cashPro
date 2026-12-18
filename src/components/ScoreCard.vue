@@ -65,7 +65,7 @@
 <script setup>
 import {computed} from 'vue'
 import EmptyState from './EmptyState.vue'
-import {reviewScore, scoreLevel, scoreSummary} from '../utils/dataLoader.js'
+import {reviewScore, scoreLevel, scoreSummary} from '../utils/review.js'
 
 const props = defineProps({
   data: { type: Object, required: true },

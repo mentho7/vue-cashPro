@@ -2,15 +2,15 @@
   <Teleport to="body">
     <Transition name="modal-fade">
       <div v-if="show" class="modal-overlay" @wheel="onOverlayWheel" @click.self="close">
-        <div aria-modal="true" class="modal-container" role="dialog">
+        <div :aria-label="title" aria-modal="true" class="modal-container" role="dialog">
           <div class="modal-header">
             <div class="modal-header-left">
               <div class="modal-header-dot"></div>
               <h3 class="modal-title">{{ title }}</h3>
             </div>
-            <button aria-label="关闭" class="modal-close" @click="close">&times;</button>
+            <button ref="closeBtn" aria-label="关闭" class="modal-close" type="button" @click="close">&times;</button>
           </div>
-          <div class="modal-body" v-html="renderedHtml"></div>
+          <div class="modal-body" tabindex="0" v-html="renderedHtml"></div>
         </div>
       </div>
     </Transition>
@@ -18,7 +18,7 @@
 </template>
 
 <script setup>
-import {computed, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -30,6 +30,7 @@ const emit = defineEmits(['close'])
 
 const rawMd = ref('')
 const loading = ref(false)
+const closeBtn = ref(null)
 
 function close() { emit('close') }
 
@@ -38,8 +39,6 @@ function onOverlayWheel(e) {
   const scrollable = e.target.closest('.modal-body')
   if (!scrollable) e.preventDefault()
 }
-
-/* ... (escapeHtml, inlineFormat, mdToHtml, renderTable 不变) ... */
 
 function escapeHtml(text) {
   return text
@@ -61,7 +60,6 @@ function mdToHtml(md) {
   let inTable = false
   let tableRows = []
   let inCodeBlock = false
-  let codeLang = ''
   let codeContent = []
   let inQuote = false
   let quoteLines = []
@@ -74,9 +72,6 @@ function mdToHtml(md) {
       if (inCodeBlock) {
         html += `<pre><code>${escapeHtml(codeContent.join('\n'))}</code></pre>\n`
         codeContent = []
-        codeLang = ''
-      } else {
-        codeLang = line.slice(3).trim()
       }
       inCodeBlock = !inCodeBlock
       continue
@@ -155,6 +150,10 @@ function mdToHtml(md) {
   // Flush remaining
   if (inTable) html += renderTable(tableRows)
   if (inQuote) html += `<blockquote>${inlineFormat(quoteLines.join('<br>'))}</blockquote>\n`
+  // 未闭合的代码围栏也按代码输出，避免内容静默丢失
+  if (inCodeBlock && codeContent.length) {
+    html += `<pre><code>${escapeHtml(codeContent.join('\n'))}</code></pre>\n`
+  }
 
   return html
 }
@@ -185,41 +184,106 @@ const renderedHtml = computed(() => {
   return mdToHtml(rawMd.value)
 })
 
+let docLoadToken = 0
+
 async function loadDoc() {
+  const token = ++docLoadToken
+  // 每次打开/切换文档先清掉旧内容，避免展示上一篇正文
+  rawMd.value = ''
   if (!props.show) return
 
   // 优先使用直接传入的 MD 文本
   if (props.rawMarkdown) {
-    rawMd.value = props.rawMarkdown
+    if (props.rawMarkdown.trim()) rawMd.value = props.rawMarkdown
+    else rawMd.value = '## 暂无正文\n\n该报告没有提供可展示的正文。'
     return
   }
 
   // 否则从 docPath URL 拉取
-  if (!props.docPath) return
+  if (!props.docPath) {
+    rawMd.value = '## 暂无正文\n\n该报告没有提供可展示的正文。'
+    return
+  }
   loading.value = true
   try {
     const res = await fetch(props.docPath)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    rawMd.value = await res.text()
+    const text = await res.text()
+    if (token !== docLoadToken) return
+    rawMd.value = text.trim() ? text : '## 暂无正文\n\n该报告没有提供可展示的正文。'
   } catch (e) {
+    if (token !== docLoadToken) return
     rawMd.value = `## 加载失败\n\n无法读取文档：${props.docPath}\n\n错误：${e.message}`
   } finally {
-    loading.value = false
+    if (token === docLoadToken) loading.value = false
   }
 }
 
-watch(() => [props.show, props.rawMarkdown], ([showVal]) => {
-  if (showVal) {
+/* ── 生命周期：打开/关闭/卸载共用同一套清理，恢复原 overflow 与焦点 ── */
+let savedOverflow = ''
+let active = false
+let restoreFocusEl = null
+
+function onKeydown(e) {
+  if (e.key === 'Escape') {
+    e.stopPropagation()
+    close()
+  } else if (e.key === 'Tab' && closeBtn.value) {
+    // 简单焦点圈定：弹窗打开期间 Tab 不落到背景页面
+    e.preventDefault()
+    closeBtn.value.focus()
+  }
+}
+
+function activate() {
+  if (active) return
+  active = true
+  // 记录打开前的滚动锁与焦点，关闭后恢复
+  savedOverflow = document.body.style.overflow
+  restoreFocusEl = typeof document !== 'undefined' ? document.activeElement : null
+  document.body.style.overflow = 'hidden'
+  document.addEventListener('keydown', onKeydown)
+  nextTick(() => { closeBtn.value?.focus() })
+}
+
+function deactivate() {
+  if (!active) return
+  active = false
+  docLoadToken++
+  loading.value = false
+  document.body.style.overflow = savedOverflow
+  document.removeEventListener('keydown', onKeydown)
+  const el = restoreFocusEl
+  restoreFocusEl = null
+  if (el && typeof el.focus === 'function' && document.contains(el)) {
+    // 打开入口已随 DOM 重建（如跨日刷新）时不再强行聚焦
+    nextTick(() => { try { el.focus({preventScroll: true}) } catch { /* 忽略已移除元素 */ } })
+  }
+}
+
+/* 立即执行：首次挂载时 show 已为 true 也能同步正文并加锁 */
+watch(
+  () => [props.show, props.rawMarkdown, props.docPath],
+  ([showVal]) => {
+    if (showVal) {
+      activate()
+      loadDoc()
+    } else {
+      deactivate()
+    }
+  },
+  {immediate: true}
+)
+
+onMounted(() => {
+  if (props.show) {
+    activate()
     loadDoc()
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKeydown)
-  } else {
-    document.body.style.overflow = ''
-    document.removeEventListener('keydown', onKeydown)
   }
 })
 
-function onKeydown(e) {
-  if (e.key === 'Escape') close()
-}
+// 打开后直接通过哈希离开看板：组件会被卸载，这里统一清理滚动锁、键盘监听与焦点
+onBeforeUnmount(() => {
+  deactivate()
+})
 </script>
