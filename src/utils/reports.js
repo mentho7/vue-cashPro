@@ -39,7 +39,7 @@ function directionSummary(morning) {
   const down = directionList(morning.bearishDirections)
   const upSet = new Set(up)
   const downSet = new Set(down)
-  const legacy = morning.meta?.version !== 'cashpro-morning-v5.3'
+  const legacy = !['cashpro-morning-v5.3', 'cashpro-morning-v5.4'].includes(morning.meta?.version)
     && SECTOR_UNIVERSE.some(({ name }) => upSet.has(name) || downSet.has(name))
   if (!legacy) {
     return {
@@ -105,6 +105,7 @@ export function buildLatest(morningInput, eveningInput, date) {
     scoreDetail:       evening.scoreDetail && typeof evening.scoreDetail === 'object'
       ? evening.scoreDetail
       : null,
+    keyEvents: morning.date === date ? asRecord(morning.keyEvents) : null,
     morningMeta: asRecord(morning.meta),
     eveningMeta: asRecord(evening.meta),
     sentimentDetail: asRecord(morning.sentimentDetail),
@@ -281,4 +282,30 @@ function parseLegacyEvent(text, fallbackDate) {
 
   const tag = [direction, sector].filter(Boolean).join(' · ') || '市场事件'
   return { date: fallbackDate, hasDate: false, title: event, tag }
+}
+
+const eventNames = {
+  delivery: '股指期货交割日',
+  nonfarm: '美国非农数据',
+  fomc: '美联储议息决议',
+}
+
+function calendarDay(date) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN
+  const ms = Date.parse(date)
+  return Number.isFinite(ms) && new Date(ms).toISOString().startsWith(date) ? ms / 86400000 : NaN
+}
+
+// 天数以晨报日期为基准，周末和节假日按服务器的北京时间重新扣减。
+export function countdownView(report, today) {
+  const elapsed = calendarDay(today) - calendarDay(report?.date)
+  if (!report?.keyEvents || !Number.isFinite(elapsed) || elapsed < 0) return []
+  return Object.entries(eventNames).map(([key, title]) => {
+    const item = report.keyEvents[key]
+    const days = calendarDay(item?.date) - calendarDay(report.date)
+    if (!Number.isInteger(days) || days !== item.daysLeft || days < elapsed) {
+      return {key, title, date: null, daysLeft: null}
+    }
+    return {key, title, date: item.date, daysLeft: item.daysLeft - elapsed}
+  }).sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity))
 }

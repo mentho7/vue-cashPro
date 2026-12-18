@@ -6,6 +6,35 @@
 
 ---
 
+## v5.4 晨报日历
+
+历史页优先读取当日晨报 keyEvents，缺失时取最近一份带日历的历史晨报（含单边晨报）。已冻结的旧报可通过 /data/morning/calendar.json 补充相同的 date 和 keyEvents。晚报 events 独立展示。日期按北京时间，天数按晨报日期与事件日期之差填写，跨日展示扣除已经过去的自然日。日期非法、天数不符、过期或整项未核实显示待更新。
+
+```json
+{
+  "date": "2026-12-18",
+  "keyEvents": {
+    "delivery": {
+      "date": "2027-01-15",
+      "daysLeft": 28,
+      "source": "https://www.yyqyx.com/futures-delivery"
+    },
+    "nonfarm": {
+      "date": "2027-01-08",
+      "daysLeft": 21,
+      "source": "https://www.bls.gov/schedule/news_release/empsit.htm"
+    },
+    "fomc": {
+      "date": "2027-01-28",
+      "daysLeft": 41,
+      "source": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"
+    }
+  }
+}
+```
+
+完整规则见 [晨报提示词](docs/prompts/CashPro-morning-v5.4.md) 和 [晚报提示词](docs/prompts/CashPro-evening-v5.4.md)。仓库版本通过环境变量 CASHPRO_SSH 指定发布目标。
+
 ## v5.3 当日主线与评级
 
 晨报 meta.version 为 cashpro-morning-v5.3。bullishDirections 和 bearishDirections 分别给出 0–5 个互斥的大方向，按影响降序。交易观点和导出最多显示每侧 5 项，历史表摘要取每侧前 3 项。板块级预测由 sectorForecast 提供，晚盘按逐板块方向结算。ranking 按当日证据排序，允许重大新增消息直接支持 S/A。

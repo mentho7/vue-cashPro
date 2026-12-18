@@ -123,6 +123,12 @@ const DATA_BASE = import.meta.env?.VITE_DATA_BASE || ''
 
 function morningURL(date) { return `${DATA_BASE}/data/morning/${date}-morning.json` }
 function eveningURL(date) { return `${DATA_BASE}/data/evening/${date}-evening.json` }
+// 已冻结的旧版晨报可另发日历，避免改变原文散列。
+export async function loadMorningCalendar() {
+  const result = await fetchReport(`${DATA_BASE}/data/morning/calendar.json`, {retries: 0})
+  return result.ok ? result.data : null
+}
+
 function manifestURL() { return `${DATA_BASE}/data/manifest.json` }
 
 /* ─── manifest 索引（v2.3.0）────────────────── */
@@ -337,6 +343,9 @@ async function fetchHistory(isCurrent) {
   if (!isCurrent() || epoch !== clock.epoch) throw staleHistoryError()
 
   const history = buildHistory(days)
+  const calendar = days
+    .filter(day => day.morning?.keyEvents && day.morning.date === day.date)
+    .sort((a, b) => b.date.localeCompare(a.date))[0]?.morning
   const failedDates = days.filter(d => d.failed).map(d => d.date).sort().reverse()
   const failures = days
     .filter(d => d.failed)
@@ -380,6 +389,7 @@ async function fetchHistory(isCurrent) {
 
   return {
     history,
+    calendar,
     events: first.events,
     eventMeta: first.eventMeta,
     eventsForEvening: eventResult,

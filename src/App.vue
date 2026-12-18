@@ -112,13 +112,13 @@
         @retry-history="retryHistory"
       >
         <template #timeline>
-          <MarketEventTimeline :events="timeline.events" :event-meta="timeline.eventMeta" :today="serverDate" />
+          <MarketEventTimeline :countdowns="countdowns" :events="timeline.events" :event-meta="timeline.eventMeta" :today="serverDate" />
         </template>
       </HistoryTable>
     </SectionBoundary>
-    <div v-if="!deferDetails && historyState !== 'ready' && (timeline.events.length || timeline.eventMeta.dropped)"
+    <div v-if="!deferDetails && historyState !== 'ready' && (countdowns.length || timeline.events.length || timeline.eventMeta.dropped)"
          class="section dashboard-timeline">
-      <MarketEventTimeline :events="timeline.events" :event-meta="timeline.eventMeta" :today="serverDate" />
+      <MarketEventTimeline :countdowns="countdowns" :events="timeline.events" :event-meta="timeline.eventMeta" :today="serverDate" />
     </div>
     </section>
 
@@ -142,11 +142,11 @@
 </template>
 
 <script setup>
-import {computed, onMounted, onUnmounted, ref, shallowRef} from 'vue'
+import {computed, onMounted, onUnmounted, ref, shallowRef, watch} from 'vue'
 import {
-  getCachedToday, getClockEpoch, loadHistory, loadToday, revalidateServerDate, resetHistory,
+  getCachedToday, getClockEpoch, loadHistory, loadMorningCalendar, loadToday, revalidateServerDate, resetHistory,
 } from './utils/dataLoader.js'
-import {buildEventsReport} from './utils/reports.js'
+import {buildEventsReport, countdownView} from './utils/reports.js'
 import NavBar from './components/NavBar.vue'
 import DailyReview from './components/DailyReview.vue'
 import PredictionCard from './components/PredictionCard.vue'
@@ -212,6 +212,20 @@ const docError = ref('')
  * 服务器日期到达前标题只留区块名，不显示「今日」这类占位词。
  */
 const serverDate = ref('')
+const supplementalCalendar = shallowRef(null)
+const morningCalendar = computed(() => latest.value?.keyEvents ? latest.value : historyResult.value?.calendar)
+const countdowns = computed(() => countdownView(morningCalendar.value ?? supplementalCalendar.value, serverDate.value))
+
+watch([todayBusy, historyState, morningCalendar, serverDate], async ([busy, state, calendar, date]) => {
+  if (!date || busy || state === 'loading' || calendar || supplementalCalendar.value?.date === date) return
+  try {
+    const result = await loadMorningCalendar()
+    if (date === serverDate.value) supplementalCalendar.value = result
+  } catch (error) {
+    console.warn('[CashPro] 晨报补充日历读取失败', error.message)
+  }
+})
+
 const todayLabel = computed(() => (serverDate.value ? `${serverDate.value} ` : ''))
 const heroSub = computed(() => {
   if (todayState.value === 'ready') return '基于散户情绪与板块资金流向，洞察多空方向。'
@@ -460,9 +474,21 @@ async function openRowDoc(payload) {
   }
 }
 
+let midnightTimer
+function scheduleMidnightRefresh() {
+  const dayMs = 86400000
+  const elapsed = (Date.now() + 8 * 3600000) % dayMs
+  midnightTimer = window.setTimeout(() => {
+    if (!mounted) return
+    refreshIfDayChanged()
+    scheduleMidnightRefresh()
+  }, dayMs - elapsed + 1000)
+}
+
 let mounted = false
 onMounted(() => {
   mounted = true
+  scheduleMidnightRefresh()
   // 每次进入看板先校准一次服务器日期（从首页返回时模块时钟可能是旧的）。
   // 首次进入 changed=false；跨日返回时缓存已换代，再同时启动两条链。
   revalidateServerDate().then(res => {
@@ -484,6 +510,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   mounted = false
+  window.clearTimeout(midnightTimer)
   todayToken++
   historyToken++
   document.removeEventListener('visibilitychange', onVisibility)

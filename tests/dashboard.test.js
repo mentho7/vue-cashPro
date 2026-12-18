@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {buildEvents, buildHistory, buildLatest} from '../src/utils/reports.js'
+import {buildEvents, buildHistory, buildLatest, countdownView} from '../src/utils/reports.js'
 import {filterSectorRows, sectorMatrix, sectorMatrixStats, sectorPerformance, resolveHit} from '../src/utils/sectors.js'
 import {rankingRows, rankingHeatmap} from '../src/utils/ranking.js'
 import {hitStats, reviewScore, scoreTrend, sentimentTrend} from '../src/utils/review.js'
@@ -98,4 +98,26 @@ test('旧评级留空五档，热力图跳过缺失日期', () => {
   assert.equal(rankingRows(null).length, 5)
   assert.deepEqual(rankingHeatmap([{date: '03', ranking: {s: [' 电机 ']}}, {}, {date: '01', ranking: {b: ['电机']}}]),
     {dates: ['01', '03'], sectors: ['电机'], cells: [[0, 0, 2], [1, 0, 0]]})
+})
+
+test('晨报独立提供倒计时，跨年按自然日递减，当日显示零，过期不显示负数', () => {
+  const date = '2026-12-31'
+  const keyEvents = {
+    delivery: {date: '2027-01-15', daysLeft: 15},
+    nonfarm: {date: '2027-01-08', daysLeft: 8},
+    fomc: {date: '2027-01-28', daysLeft: 28},
+  }
+  const report = buildLatest({date, keyEvents}, null, date)
+  assert.deepEqual(countdownView(report, '2027-01-08').map(event => event.daysLeft), [0, 7, 20])
+  assert.deepEqual(countdownView(report, '2027-01-09').map(event => event.daysLeft), [6, 19, null])
+  assert.deepEqual(countdownView(buildLatest({date}, {keyEvents}, date), date), [])
+})
+
+test('晨报日历忽略非法日期、错误天数和缺失项', () => {
+  const date = '2027-02-28'
+  const keyEvents = {
+    delivery: {date: '2027-02-29', daysLeft: 1},
+    nonfarm: {date: '2027-03-01', daysLeft: 2},
+  }
+  assert.deepEqual(countdownView({date, keyEvents}, date).map(event => event.daysLeft), [null, null, null])
 })

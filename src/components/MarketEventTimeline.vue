@@ -1,10 +1,19 @@
 <template>
   <div class="chart-card chart-timeline">
     <div class="chart-card-header">
-      <div class="chart-title">{{ timeline.title }}</div>
-      <div class="chart-subtitle">{{ timeline.subtitle }}</div>
+      <div class="chart-title">{{ countdowns.length ? '未来市场事件' : timeline.title }}</div>
+      <div class="chart-subtitle">{{ countdowns.length ? '北京时间 · 按自然日倒计时' : timeline.subtitle }}</div>
     </div>
 
+    <div v-if="countdowns.length" class="countdowns">
+      <div v-for="event in countdowns" :key="event.key" class="countdown">
+        <span>{{ event.title }}</span>
+        <time v-if="event.date" :datetime="event.date">{{ event.date }}</time>
+        <strong v-if="event.date">{{ event.daysLeft === 0 ? '今天' : '还剩 ' + event.daysLeft + ' 天' }}</strong>
+        <span v-else>待更新</span>
+      </div>
+    </div>
+    <div v-if="countdowns.length && timeline.events.length" class="chart-title">{{ timeline.title }} · 晚报</div>
     <div v-if="timeline.events.length" class="timeline-body">
       <div class="timeline-line"></div>
       <div
@@ -23,7 +32,7 @@
       </div>
     </div>
     <EmptyState
-      v-else
+      v-else-if="!countdowns.length"
       hint="当前资料里没有可展示的市场事件。"
       title="暂无市场事件"
       variant="block"
@@ -40,6 +49,7 @@ import {timelineView} from '../utils/reports.js'
 import EmptyState from './EmptyState.vue'
 
 const props = defineProps({
+  countdowns: {type: Array, default: () => []},
   today: {type: String, required: true},
   events: {type: Array, required: true},
   eventMeta: {type: Object, required: true},
@@ -68,6 +78,36 @@ function timelineTagBg(tag) {
 </script>
 
 <style scoped>
+.countdowns {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.countdown {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: rgba(127, 176, 255, .08);
+  border-radius: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.countdown time {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.countdown strong {
+  color: var(--gold, #c7a86a);
+  min-width: 5.5em;
+  text-align: right;
+}
+@media (max-width: 480px) {
+  .countdown { grid-template-columns: 1fr auto; gap: 4px; }
+  .countdown time { grid-column: 1; }
+  .countdown strong { grid-column: 2; grid-row: 1 / 3; }
+}
 .timeline-note {
   font-size: 12px;
   color: var(--text-muted);
