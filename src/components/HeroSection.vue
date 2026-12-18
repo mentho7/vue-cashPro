@@ -80,10 +80,10 @@ onUnmounted(() => {
 .landing {
   position:relative;
   isolation:isolate;
+  overflow:clip;
   display:grid;
   grid-template-columns: 41% 59%;
   align-items:center;
-  min-height:100dvh;
   padding: 100px 4% 100px 8%;
   background:radial-gradient(ellipse 72% 94% at 96% 49%,#0d233a 0%,#0a192b 37%,#070f1c 69%,#040912 100%);
   color:#f1f7ff;
@@ -120,11 +120,23 @@ a {position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);color:var(--
 a svg {animation:float 2.6s ease-in-out infinite}
 @keyframes float {50% {transform:translateY(7px);opacity:.45}}
 @media(max-width:760px) and (orientation:portrait) {
-  .landing {grid-template-columns:100%;align-content:center;gap:5vh;padding:88px 0 74px}
+  .landing {
+    grid-template-columns:100%;
+    align-content:center;
+    gap:5vh;
+    gap:5dvh;
+    padding:88px 0 74px;
+    padding-top:clamp(70px, 12dvh, 88px);
+    padding-bottom:max(74px, calc(60px + env(safe-area-inset-bottom, 0px)));
+  }
   header {top:3vh;left:7%;font-size:22px}
+  .market {width:100%;max-width:58dvh;justify-self:center}
   .words {padding:0 7%}
   h1 {font-size:clamp(42px,12.8vw,76px);margin:18px 0 14px}
-  a {bottom:2vh}
+  a {bottom:2vh;bottom:max(2dvh, env(safe-area-inset-bottom, 0px))}
+}
+@media(max-width:760px) and (orientation:portrait) and (max-height:680px) {
+  .landing {gap:12px}
 }
 @media(max-height:550px) and (orientation:landscape) {
   .landing {padding:58px 4% 50px 7%}

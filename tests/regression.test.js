@@ -142,6 +142,10 @@ test('D02 跨日（页面恢复可见）：同时换代并丢弃旧响应，标�
   assert.equal(fresh.latest.summary, '新日数据')
   releaseOld()
   await oldPromise
+  assert.equal(loader.getCachedToday(), fresh)
+  currentDate = 'Mon, 02 Feb 2026 16:01:00 GMT'
+  await loader.revalidateServerDate()
+  assert.equal(loader.getCachedToday(), null)
   assert.ok(urls.some(u => u.includes('2026-02-02')))
 })
 

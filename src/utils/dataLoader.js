@@ -201,6 +201,10 @@ let historyPromise = null
 /** 今日链最近一次落定（成功或失败）的状态；历史链据此决定事件来源与是否挂接后续刷新 */
 const settledToday = {done: false, result: null, epoch: -1}
 
+export function getCachedToday() {
+  return settledToday.done && settledToday.epoch === clock.epoch ? settledToday.result : null
+}
+
 function resetSettledToday() {
   settledToday.done = false
   settledToday.result = null

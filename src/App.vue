@@ -47,6 +47,7 @@
     <!-- 全板块预判矩阵 -->
     <section id="sectors" class="dashboard-anchor" aria-label="全板块预判矩阵">
       <SectionBoundary
+        v-if="!deferDetails"
         :empty-hint="sectorsBoundary.hint"
         :empty-title="sectorsBoundary.title"
         :error-hint="todayError || '请检查网络后重试。'"
@@ -65,6 +66,7 @@
     <!-- 市场复盘 -->
     <section id="review" class="dashboard-anchor" aria-label="市场复盘">
       <SectionBoundary
+        v-if="!deferDetails"
         :empty-hint="reviewBoundary.hint"
         :empty-title="reviewBoundary.title"
         :error-hint="todayError || '请检查网络后重试。'"
@@ -90,6 +92,7 @@
     <section id="history" class="dashboard-anchor" aria-label="历史预测成功率">
     <!-- 全部失败 / 少量失败 / 确实无报：边界内保留历史区标题，并在空态层给出失败提示与重试 -->
     <SectionBoundary
+      v-if="!deferDetails"
       :empty-hint="historyEmptyHint"
       :empty-title="historyEmptyTitle"
       :error-hint="historyError || '历史请求失败，请检查网络后重试；上方今日区块不受影响。'"
@@ -113,13 +116,13 @@
         </template>
       </HistoryTable>
     </SectionBoundary>
-    <div v-if="historyState !== 'ready' && (timeline.events.length || timeline.eventMeta.dropped)"
+    <div v-if="!deferDetails && historyState !== 'ready' && (timeline.events.length || timeline.eventMeta.dropped)"
          class="section dashboard-timeline">
       <MarketEventTimeline :events="timeline.events" :event-meta="timeline.eventMeta" :today="serverDate" />
     </div>
     </section>
 
-    <FooterSection />
+    <FooterSection v-if="!deferDetails" />
 
     <!-- 报告组件加载失败提示（极少数弱网情况） -->
     <div v-if="docError" class="doc-error-toast" role="alert">
@@ -141,7 +144,7 @@
 <script setup>
 import {computed, onMounted, onUnmounted, ref, shallowRef} from 'vue'
 import {
-  getClockEpoch, loadHistory, loadToday, revalidateServerDate, resetHistory,
+  getCachedToday, getClockEpoch, loadHistory, loadToday, revalidateServerDate, resetHistory,
 } from './utils/dataLoader.js'
 import {buildEventsReport} from './utils/reports.js'
 import NavBar from './components/NavBar.vue'
@@ -153,6 +156,8 @@ import HistoryTable from './components/HistoryTable.vue'
 import MarketEventTimeline from './components/MarketEventTimeline.vue'
 import FooterSection from './components/Footer.vue'
 import SectionBoundary from './components/SectionBoundary.vue'
+
+defineProps({deferDetails: Boolean})
 
 /* ── DocModal 懒加载 ──────────────────────
  * 弹窗内含手写 Markdown 渲染器，只在用户点击报告时才需要。
@@ -295,6 +300,13 @@ const historyEmptyHint = computed(() => {
 let todayToken = 0
 let historyToken = 0
 
+function showToday(res) {
+  latest.value = res.latest
+  todayEvening.value = res.evening
+  availability.value = res.availability
+  todayState.value = 'ready'
+}
+
 async function loadTodayChain(refresh) {
   const token = ++todayToken
   const epoch = getClockEpoch()
@@ -305,10 +317,7 @@ async function loadTodayChain(refresh) {
     const res = await loadToday({refresh})
     // 跨日换代或已发起新一轮请求：丢弃旧响应
     if (token !== todayToken || epoch !== getClockEpoch()) return
-    latest.value = res.latest
-    todayEvening.value = res.evening
-    availability.value = res.availability
-    todayState.value = 'ready'
+    showToday(res)
   } catch (err) {
     if (token !== todayToken || epoch !== getClockEpoch()) return
     latest.value = null
@@ -464,6 +473,9 @@ onMounted(() => {
       availability.value = {morning: {kind: 'pending'}, evening: {kind: 'pending'}}
       closeDoc()
     }
+    // 日期校准后先展示缓存，补取缺失的早报或晚报时保留已有内容。
+    const cached = getCachedToday()
+    if (cached) showToday(cached)
     loadTodayChain('missing')
     loadHistoryChain()
   })
