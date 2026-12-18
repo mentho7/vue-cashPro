@@ -122,20 +122,6 @@
   outline: none;
 }
 
-.dashboard-refresh {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 16px clamp(20px, 5vw, 80px) 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 10px;
-}
-
-.dashboard-refresh button:disabled { opacity: 0.65; cursor: wait; }
-.dashboard-refresh-note { color: var(--text-secondary); font-size: 13px; }
 .dashboard-timeline.section { padding-top: 0; }
 .dashboard-anchor:focus-visible {
   outline: 2px solid rgba(127,176,255,0.45);

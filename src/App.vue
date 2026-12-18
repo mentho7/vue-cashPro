@@ -2,13 +2,6 @@
   <div class="page">
     <NavBar />
 
-    <div class="dashboard-refresh">
-      <button class="data-notice-retry" type="button" :disabled="todayBusy" @click="refreshSameDay">
-        {{ todayBusy ? '正在刷新' : '刷新今日' }}
-      </button>
-      <p v-if="refreshNote" class="dashboard-refresh-note" role="status">{{ refreshNote }}</p>
-    </div>
-
     <!-- 交易观点 -->
     <section id="prediction" class="dashboard-anchor" tabindex="-1" aria-label="交易观点">
       <SectionBoundary
@@ -65,7 +58,7 @@
         tag="全板块预判与命中验证"
         @retry="retryToday"
       >
-        <SectorForecastTable :availability="availability" :data="latest" @retry-today="retryToday" />
+        <SectorForecastTable :data="latest" />
       </SectionBoundary>
     </section>
 
@@ -189,7 +182,6 @@ const availability = ref({morning: {kind: 'pending'}, evening: {kind: 'pending'}
 const todayState = ref('loading')   // loading | ready | empty | error
 const todayError = ref('')
 const todayBusy = ref(true)
-const refreshNote = ref('')
 const todayEvening = shallowRef(null)
 
 /* ── 历史链：30 天回溯，独立状态 ── */
@@ -309,7 +301,6 @@ async function loadTodayChain(refresh) {
   todayBusy.value = true
   if (!latest.value) todayState.value = 'loading'
   todayError.value = ''
-  refreshNote.value = ''
   try {
     const res = await loadToday({refresh})
     // 跨日换代或已发起新一轮请求：丢弃旧响应
@@ -318,10 +309,6 @@ async function loadTodayChain(refresh) {
     todayEvening.value = res.evening
     availability.value = res.availability
     todayState.value = 'ready'
-    if (res.retained.length) {
-      const labels = res.retained.map(side => side === 'morning' ? '早报' : '晚报')
-      refreshNote.value = labels.join('、') + '未能刷新，当前显示上次成功加载的内容。'
-    }
   } catch (err) {
     if (token !== todayToken || epoch !== getClockEpoch()) return
     latest.value = null
@@ -390,10 +377,10 @@ function retryHistory() {
  */
 async function refreshIfDayChanged() {
   const res = await revalidateServerDate()
-  if (!mounted) return false
+  if (!mounted) return
   const displayedDate = serverDate.value
   serverDate.value = res.date
-  if (!displayedDate || res.date === displayedDate) return false
+  if (!displayedDate || res.date === displayedDate) return
   // 旧链已换代：清空展示后按新的服务器日期重新拉取
   latest.value = null
   todayEvening.value = null
@@ -406,21 +393,11 @@ async function refreshIfDayChanged() {
   if (docEpoch !== res.date) closeDoc()
   loadTodayChain()
   loadHistoryChain()
-  return true
-}
-
-async function refreshSameDay() {
-  if (todayBusy.value) return
-  todayBusy.value = true
-  if (!(await refreshIfDayChanged()) && mounted) loadTodayChain('all')
 }
 
 function onVisibility() {
   if (document.visibilityState === 'visible') refreshIfDayChanged()
 }
-
-// 外部可调用的同日刷新入口（调试/测试）
-defineExpose({refreshSameDay, refreshIfDayChanged})
 
 /* ── 报告弹窗：先清正文，正文缺失不打开 ──── */
 let docEpoch = ''

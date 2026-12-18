@@ -38,15 +38,6 @@
       命中 {{ stats.directions.hits }} / {{ stats.directions.settled }}
       <template v-if="stats.directions.rate !== null"> · {{ stats.directions.rate }}%</template>
     </p>
-    <div v-if="eveningUnavailable" class="data-notice" role="status">
-      <div class="data-notice-main">
-        <span aria-hidden="true" class="data-notice-icon">!</span>
-        <div class="data-notice-text">
-          <p class="data-notice-title">{{ eveningError ? '今日晚报加载失败' : '今日晚报尚未生成' }}</p>
-          <p class="data-notice-desc">矩阵当前只显示盘前预判；「尾盘结果」与「命中判定」将在晚报可用后自动出现。<button class="data-notice-toggle" type="button" @click="$emit('retry-today')">重新加载今日数据</button></p>
-        </div>
-      </div>
-    </div>
 
     <div class="sector-filters" role="group" aria-label="板块搜索与筛选">
       <div class="sector-filter-search">
@@ -152,11 +143,7 @@ import EmptyState from './EmptyState.vue'
 
 const props = defineProps({
   data: { type: Object, required: true },
-  availability: { type: Object, default: () => ({}) },
 })
-const eveningUnavailable = computed(() => ['missing', 'error'].includes(props.availability?.evening?.kind))
-const eveningError = computed(() => props.availability?.evening?.kind === 'error')
-defineEmits(['retry-today'])
 
 const forecastOrder = new Map([['看涨', 0], ['看跌', 1], ['震荡', 2], ['弃权', 3]])
 const reasonPreviewLimit = 51
